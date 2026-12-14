@@ -151,7 +151,7 @@
   #detail .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; }
   #detail .chip { font-size:10px; background:#1f6feb33; color:#79c0ff; padding:1px 6px; border-radius:10px; margin-left:4px; }
   #detail .needBox { background:#1a212b; border:1px dashed #3b4654; border-radius:8px; padding:10px 12px; font-size:12px; color:var(--dim); line-height:1.5; }
-  #detail .cards { display:flex; flex-direction:column; gap:8px; }
+  #detail .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; }
   #detail .card { background:linear-gradient(135deg,#1f3a5f,#16283f); border:1px solid #2f4a6b; border-radius:10px; padding:12px 14px; position:relative; }
   #detail .card .cbrand { font-size:10px; font-weight:700; color:#9dc0ea; letter-spacing:1px; }
   #detail .card .cnum { font-family:ui-monospace,monospace; font-size:16px; letter-spacing:1.5px; margin:8px 0; color:#fff; }
@@ -1081,14 +1081,23 @@ function openDetail(r){
   if (r.saldoNota && !r.saldo) html += '<div class="kvrow"><span class="k">Nota</span><span class="v">' + esc(r.saldoNota) + '</span></div>';
   html+='</div>';
 
-  // --- Tarjetas ---
+  // --- Tarjetas: TABLA horizontal (fila = tarjeta, columnas = campos) ---
   html+='<div class="grp"><h3>Tarjetas de débito</h3>';
   if(r.tarjetas && r.tarjetas.length){
-    html+='<div class="cards">'+r.tarjetas.map(c=>{
-      const num=String(c.numero||'');
-      const grp=num.replace(/(.{4})/g,'$1 ').trim();
-      return `<div class="card"><div class="cbrand">${c.marca||c.tipo||'DEB'}</div><div class="cnum">${grp}</div><div class="crow"><span>Vence ${c.expCorta||c.exp||'-'}</span>${c.cvv?'<span>CVV <b>'+c.cvv+'</b></span>':''}</div><div class="cest ${c.estado==='N'?'ok':''}">${c.estadoTexto||c.estado||''}</div></div>`;
-    }).join('')+'</div>';
+    html+='<div class="balwrap"><table class="ptbl"><thead><tr>'
+      + '<th>Número</th><th>Marca</th><th>Vence</th><th class="r">CVV</th><th>Estado</th>'
+      + '</tr></thead><tbody>'
+      + r.tarjetas.map(c=>{
+        const num=String(c.numero||'').replace(/(.{4})/g,'$1 ').trim();
+        return '<tr>'
+          + '<td class="acct">'+esc(num)+'</td>'
+          + '<td class="typ">'+esc(c.marca||c.tipo||'DEB')+'</td>'
+          + '<td class="typ">'+esc(c.expCorta||c.exp||'-')+'</td>'
+          + '<td class="num">'+esc(c.cvv||'-')+'</td>'
+          + '<td class="typ">'+esc(c.estadoTexto||c.estado||'-')+'</td>'
+          + '</tr>';
+      }).join('')
+      + '</tbody></table></div>';
   } else {
     html+='<div class="kv"><span class="k">Tarjetas</span><span class="v">'+(r.tieneTarjeta===false?'Sin tarjetas':'No consultadas')+'</span></div>';
   }
@@ -1096,7 +1105,10 @@ function openDetail(r){
 
   // --- Llaves Bre-B ---
   if(r.keysDetalle && r.keysDetalle.length){
-    html+='<div class="grp"><h3>Llaves Bre-B</h3><div class="kv">'+r.keysDetalle.map(k=>`<span class="k">${k.tipo||'Llave'}</span><span class="v">${k.id||'-'}</span>`).join('')+'</div></div>';
+    html+='<div class="grp"><h3>Llaves Bre-B</h3><div class="balwrap"><table class="ptbl"><thead><tr>'
+      + '<th>Tipo</th><th>Identificador</th></tr></thead><tbody>'
+      + r.keysDetalle.map(k=>'<tr><td class="typ">'+esc(k.tipo||'Llave')+'</td><td class="acct">'+esc(k.id||'-')+'</td></tr>').join('')
+      + '</tbody></table></div></div>';
   }
 
   // --- Fuente ---
