@@ -715,17 +715,58 @@ $('btnConsultar').onclick = async () => {
   await refrescarStatus();
 };
 
+function q_(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+function num_(v){ const n = (v == null || v === '') ? NaN : Number(v); return isNaN(n) ? '' : n.toFixed(2); }
 function buildCSV(data){
-  const head = ['cedula','nombre','tipo_persona','tipo_id','email','celular','direccion','ciudad','telefono_ult4','es_cliente','tiene_productos','cuenta','tipo_cuenta','banco','banco_id','estado','directorio','preferida','consent','vigencia','vigencia_consent','saldo_avail','saldo_current','saldo_laststmt','llaves','keys_detalle','tarjetas','fuente','parcial','error','productos','saldos_detalle'];
-  const lines=[head.join(',')];
-  for(const r of data){
-    const s=r.saldo||{};
+  // ======= SECCIÓN 1: TITULARES (una fila por documento) =======
+  const h1 = ['DOCUMENTO','NOMBRE','TIPO ID','TIPO PERSONA','ESTADO','BANCO','ENTIDAD ID','EMAIL','CELULAR','TELEFONO (ULT 4)','DIRECCION','CIUDAD','ES CLIENTE','TIENE PRODUCTOS','CONSENTIMIENTO','VIGENCIA','# PRODUCTOS','# TARJETAS','# LLAVES','FUENTE','ERROR'];
+  const s1 = [h1.map(q_).join(',')];
+  const productos = []; // filas de la sección 2
+  for (const r of data) {
     const ps = propList(r);
-    const saldosFlat = r.saldos && r.saldos.length ? r.saldos : (r.saldo ? [{cuenta:r.saldoCuenta||r.cuenta, tipo:r.saldoTipo||r.tipoCuenta, saldo:r.saldo}] : []);
-    const row=[r.cedula||'',r.nombre||'',r.personType||'',r.tipoId||'',r.email||'',r.celular||'',r.direccion||'',r.ciudad||'',r.tel4||'',r.isCustomer==null?'':r.isCustomer,r.hasProducts==null?'':r.hasProducts,r.cuenta||'',r.tipoCuenta||'',r.banco||'',r.bancoId||'',r.estado||'',r.statusDirectory||'',r.preferredIndicator||'',r.consent==null?'':r.consent,r.effDt||'',r.effDtConsent||'',s.Avail||'',s.Current||'',s.LastStmBal||'',(r.llaves||[]).join('|'),(r.keysDetalle||[]).map(k=>k.tipo+':'+k.id).join('|'),(r.tarjetas||[]).map(t=>(t.numero||'')+':'+(t.estado||'')).join('|'),r.fuente||'',r.parcial?'si':'',r.error||'',ps.map(p=>p.cuenta+':'+p.tipo).join('|'),saldosFlat.map(x=>x.cuenta+':'+x.tipo+':'+((x.saldo&&(x.saldo.Avail!=null?x.saldo.Avail:x.saldo.Current))!=null?Number(x.saldo.Avail!=null?x.saldo.Avail:x.saldo.Current).toFixed(2):'')).join('|')];
-    lines.push(row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','));
+    s1.push([
+      r.cedula || '', r.nombre || '', r.tipoId || '', r.personType || '',
+      r.estado || '', r.banco || '', r.bancoId || '',
+      r.email || '', r.celular || '', r.tel4 || '', r.direccion || '', r.ciudad || '',
+      r.isCustomer == null ? '' : r.isCustomer, r.hasProducts == null ? '' : r.hasProducts,
+      r.consent == null ? '' : r.consent, r.effDt || '',
+      ps.length, (r.tarjetas || []).length, (r.llaves || []).length,
+      r.fuente || '', r.error || ''
+    ].map(q_).join(','));
+    // fila de productos (sección 2)
+    let any = false;
+    for (const p of ps) {
+      any = true;
+      const s = (p.saldo && typeof p.saldo === 'object') ? p.saldo : {};
+      const num = (p.cuenta || p.cuenta === 0) ? p.cuenta : '';
+      productos.push([
+        r.cedula || '', r.nombre || '', num, p.tipo || '',
+        p.status || '',
+        num_(s.Avail != null ? s.Avail : s.Current), num_(s.Current),
+        num_(s.LastStmBal), num_(s.CashAvail), num_(s.PendAuthAmt), num_(s.CashLimit),
+        r.banco || ''
+      ].map(q_).join(','));
+    }
+    if (!any && (r.cuenta || r.saldo)) {
+      const s = r.saldo || {};
+      productos.push([
+        r.cedula || '', r.nombre || '', r.cuenta || '', r.tipoCuenta || '',
+        r.saldoStatus || '',
+        num_(s.Avail != null ? s.Avail : s.Current), num_(s.Current),
+        num_(s.LastStmBal), num_(s.CashAvail), num_(s.PendAuthAmt), num_(s.CashLimit),
+        r.banco || ''
+      ].map(q_).join(','));
+    }
   }
-  return '\uFEFF'+lines.join('\r\n');
+  const h2 = ['DOCUMENTO','NOMBRE','CUENTA / PRODUCTO','TIPO','ESTADO','DISPONIBLE','ACTUAL','EXTRACTO','EFECTIVO DISP.','PENDIENTE','LIMITE EFECTIVO','BANCO'];
+  const sep = q_(' ');
+  const out = [].concat(
+    s1,
+    q_(''),
+    [h2.map(q_).join(',')],
+    productos
+  );
+  return '\uFEFF' + out.join('\r\n');
 }
 
 async function exportar(formato){
