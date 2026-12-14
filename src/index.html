@@ -715,13 +715,19 @@ function initials(n){ const a=String(n||'').trim().split(/\s+/).filter(Boolean);
 function propList(r){
   // Lista unificada de productos/cuentas con su saldo (multi-producto).
   if (Array.isArray(r.saldos) && r.saldos.length) {
-    return r.saldos.map(function(x){ return { cuenta:x.cuenta, tipo:x.tipo, saldo:x.saldo, status:x.status }; });
+    const det0 = Array.isArray(r.cuentasDetalle) ? r.cuentasDetalle : [];
+    const norm = function(a){ return String(a||'').replace(/^0+/, '') || '0'; };
+    return r.saldos.map(function(x){
+      let num = x.cuenta;
+      for (const c of det0) { if (norm(c.numero) === norm(x.cuenta) && (c.tipo||'') === (x.tipo||'')) { num = c.numero; break; } }
+      return { cuenta:num, tipo:x.tipo, saldo:x.saldo, status:x.status };
+    });
   }
   const det = Array.isArray(r.cuentasDetalle) ? r.cuentasDetalle : [];
   if (det.length) {
     return det.map(function(c){ return { cuenta:c.numero, tipo:c.tipo, saldo: (r.saldoCuenta && String(r.saldoCuenta)===String(c.numero) && r.saldo) ? r.saldo : null, status:c.estado }; });
   }
-  if (r.cuenta) return [{ cuenta:r.cuenta, tipo:r.tipoCuenta, saldo:(r.saldo||null), status:r.estado }];
+  // Fallback: solo si la cuenta proviene de GraphQL (cuentasDetalle). Si no, no inventar producto.
   return [];
 }
 

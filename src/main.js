@@ -482,7 +482,8 @@ async function consultarCedula(cedula) {
   }
   const acc = keys.account, person = keys.personInfo || {};
   const out = { cedula, nombre: person.fullName || null, tipoId: person.custIdentType || null,
-    cuenta: acc.productNumber || null, tipoCuenta: acc.productType || null,
+    cuenta: (na && na.cuenta) || null,
+    tipoCuenta: (na && na.tipoCuenta) || null,
     banco: acc.bankName || null, bancoId: acc.bankId || null,
     estado: (acc.bankAcctStatus && acc.bankAcctStatus.statusDesc) || null,
     statusDirectory: acc.statusDirectory || null,
@@ -501,7 +502,9 @@ async function consultarCedula(cedula) {
   // Relleno con lo que ya trajo el GraphQL sin auth (si la sesión no lo dio).
   if (na) {
     if (!out.nombre && na.nombre) out.nombre = na.nombre;
-    if (!out.cuenta && na.cuenta) { out.cuenta = na.cuenta; out.tipoCuenta = out.tipoCuenta || na.tipoCuenta; }
+    // na.cuenta viene de GraphQL (getActiveAccount). Solo se usa para mostrar;
+    // el saldo se consulta por out.cuentasDetalle (GraphQL), nunca por llave.
+    if (na.cuenta) { out.cuenta = na.cuenta; out.tipoCuenta = out.tipoCuenta || na.tipoCuenta; }
     out.email = out.email || na.email || null;
     out.celular = na.celular || null;
     out.direccion = na.direccion || null;
@@ -520,9 +523,9 @@ async function consultarCedula(cedula) {
       if (!out.nombre && rg.name) out.nombre = rg.name;
     }
   } catch (e) {}
-  if (out.cuenta || (out.cuentasDetalle && out.cuentasDetalle.length)) {
+  if (out.cuentasDetalle && out.cuentasDetalle.length) {
     // Saldear por NÚMERO DE CUENTA obtenido de GraphQL (todos los productos),
-    // y de respaldo el número que dio keys-search.
+    // SOLO cuentas de GraphQL. NUNCA por llave ni keys-search.
     const cand = [];
     const pushC = (num, tipo) => {
       if (!num) return;
@@ -531,10 +534,6 @@ async function consultarCedula(cedula) {
       if (!cand.some(c => c.acctId === id && c.acctType === ty)) cand.push({ acctId: id, acctType: ty });
     };
     for (const c of (out.cuentasDetalle || [])) pushC(c.numero, c.tipo);
-    if (out.cuenta) {
-      pushC(out.cuenta, out.tipoCuenta === 'CAHO' ? 'SDA' : out.tipoCuenta);
-      pushC(out.cuenta, out.tipoCuenta === 'SDA' ? 'DDA' : 'SDA');
-    }
     const saldos = [];
     for (const c of (cand.length ? cand : [])) {
       const rb = await run(`window.__BB.raw('products-detail/balances/batch-inquiry', { productsInfo: [{ acctId: ${JSON.stringify(c.acctId)}, acctType: ${JSON.stringify(c.acctType)} }] })`);
@@ -613,8 +612,8 @@ async function consultarDocLite(cedula) {
     nombre: person.fullName || null,
     tipoId: person.custIdentType || null,
     personType: person.personType || null,
-    cuenta: acc.productNumber || null,
-    tipoCuenta: acc.productType || null,
+    cuenta: (na && na.cuenta) || null,
+    tipoCuenta: (na && na.tipoCuenta) || null,
     cuentasDetalle: (na && na.cuentasDetalle) || [],
     banco: acc.bankName || null,
     bancoId: acc.bankId || null,
@@ -674,13 +673,12 @@ async function consultarLoteGrande(arr, opts, sel) {
 
     // Fase 2: saldos BBOG en lotes de 20 (solucion H-04).
     // Se saldea por NÚMERO DE CUENTA obtenido por GraphQL (getActiveAccount/
-    // getInactiveAccount -> todos los productos del documento), y solo si
-    // GraphQL no trajo cuentas se usa el número que dio keys-search.
+    // getInactiveAccount -> todos los productos del documento). NUNCA por llave..
     const byKey = new Map();
     for (const doc of unique) {
       const r = byDoc.get(doc);
       if (!r) continue;
-      // Candidatos: cuentas de GraphQL (numero+tipo) + la de keys-search.
+      // Candidatos: solo cuentas de GraphQL (numero+tipo).
       const cand = [];
       const seen = new Set();
       const pushC = (num, tipo, origen) => {
@@ -693,8 +691,6 @@ async function consultarLoteGrande(arr, opts, sel) {
         cand.push({ acctId: id, acctType: ty, origen: origen || 'graphql' });
       };
       for (const c of (r.cuentasDetalle || [])) pushC(c.numero, c.tipo, 'graphql');
-      if (r.cuenta) pushC(r.cuenta, r.tipoCuenta === 'CAHO' ? 'SDA' : r.tipoCuenta, 'sesion');
-      if (r.cuenta) pushC(r.cuenta, r.tipoCuenta === 'SDA' ? 'DDA' : 'SDA', 'sesion');
       if (!cand.length) {
         r.saldoNota = r.bancoId && String(r.bancoId).padStart(4, '0') !== '0001'
           ? 'Entidad externa (' + (r.banco || r.bancoId) + '): saldo no consultable en core BBOG'
