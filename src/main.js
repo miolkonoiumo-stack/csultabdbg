@@ -421,6 +421,13 @@ async function waitSpa(timeoutMs = 90000) {
 
 function normAcct(a) { return String(a).replace(/^0+/, '') || '0'; }
 
+function normErrMsg(m) {
+  if (!m) return m;
+  var x = String(m);
+  if (/llave\s+no\s+existe/i.test(x) || /la llave que se intenta consultar no existe/i.test(x)) return 'Usuario no existe';
+  return x;
+}
+
 // Consulta SIN autenticación (GraphQL forjado). Se ejecuta antes de tocar el portal
 // y permite responder aunque no haya sesión / el token haya caducado.
 async function consultarSinAuth(cedula, identType) {
@@ -477,7 +484,39 @@ async function consultarCedula(cedula) {
     if (ksRaw && ksRaw.net) err = 'Bloqueo temporal del servidor (reintenta en unos minutos)';
     else if (ksRaw && ksRaw.err === 'NO_TOKEN') err = 'Sin sesión. Inicia sesión en el portal.';
     else if (ksRaw && ksRaw.status === 401) err = 'Sesión expirada. Vuelve a iniciar sesión en el portal (la sesión dura ~1 hora).';
-    else err = (keys && (keys.backendErrorMessage || (keys.customerErrorMessage && keys.customerErrorMessage.message))) || (ksRaw && ksRaw.err) || ('status ' + (ksRaw && ksRaw.status));
+    else err = normErrMsg((keys && (keys.backendErrorMessage || (keys.customerErrorMessage && keys.customerErrorMessage.message))) || (ksRaw && ksRaw.err) || ('status ' + (ksRaw && ksRaw.status)));
+    // Si la cedula SI existe en GraphQL (tiene cuentas) pero keys-search no la tiene (409 "Llave no existe"),
+    // no perdemos la cuenta: seguimos con los datos de GraphQL y el saldo por numero de cuenta.
+    if (na && (na.cuenta || (na.cuentasDetalle && na.cuentasDetalle.length))) {
+      const gqlOut = {
+        cedula, nombre: na.nombre || null, tipoId: na.tipoId || null,
+        cuenta: na.cuenta || null, tipoCuenta: na.tipoCuenta || null,
+        banco: null, bancoId: null, estado: null, statusDirectory: null, preferredIndicator: null,
+        consent: na.consent || null, effDt: null, effDtConsent: null,
+        personType: null, llaves: [], keysDetalle: [],
+        email: na.email || null, tel4: null, isCustomer: null, hasProducts: null,
+        tieneTarjeta: na.tieneTarjeta, tarjetas: na.tarjetas || [],
+        saldo: null, saldos: [], saldoResp: null, fuente: 'graphql-noauth',
+        cuentasDetalle: na.cuentasDetalle || [], parcial: true,
+        saldoNota: null,
+      };
+      // Saldeo por NUMERO DE CUENTA (GraphQL), nunca por llave.
+      const gqCand = [];
+      const gqPush = (num, tipo) => { if (!num) return; const id = normAcct(num), ty = String(tipo || '').toUpperCase(); if (!ty) return; if (!gqCand.some(c => c.acctId === id && c.acctType === ty)) gqCand.push({ acctId: id, acctType: ty }); };
+      for (const c of (na.cuentasDetalle || [])) gqPush(c.numero, c.tipo);
+      const gqSal = [];
+      for (const c of gqCand) {
+        const rb = await run(`window.__BB.raw('products-detail/balances/batch-inquiry', { productsInfo: [{ acctId: ${JSON.stringify(c.acctId)}, acctType: ${JSON.stringify(c.acctType)} }] })`).catch(() => null);
+        const jj = rb && rb.dec; const ll = jj && jj.productBalanceInfoList;
+        if (rb && rb.status === 200 && Array.isArray(ll) && ll.length && ll[0].balanceDetail) {
+          gqSal.push({ cuenta: c.acctId, tipo: c.acctType, saldo: ll[0].balanceDetail, status: ll[0].status || null });
+          if (!gqlOut.saldo) { gqlOut.saldo = ll[0].balanceDetail; gqlOut.saldoTipo = c.acctType; gqlOut.saldoCuenta = c.acctId; }
+        }
+      }
+      gqlOut.saldos = gqSal;
+      gqlOut._ksErr = err; // guardamos el motivo original (informativo)
+      return gqlOut;
+    }
     return { cedula, status: ksRaw && ksRaw.status, error: err };
   }
   const acc = keys.account, person = keys.personInfo || {};
@@ -603,7 +642,20 @@ async function consultarDocLite(cedula) {
     if (ksRaw && ksRaw.net) err = 'Bloqueo temporal del servidor (reintenta en unos minutos)';
     else if (ksRaw && ksRaw.err === 'NO_TOKEN') err = 'Sin sesion. Inicia sesion en el portal.';
     else if (ksRaw && ksRaw.status === 401) err = 'Sesion expirada. Vuelve a iniciar sesion en el portal (la sesion dura ~1 hora).';
-    else err = (keys && (keys.backendErrorMessage || (keys.customerErrorMessage && keys.customerErrorMessage.message))) || (ksRaw && ksRaw.err) || ('status ' + (ksRaw && ksRaw.status));
+    else err = normErrMsg((keys && (keys.backendErrorMessage || (keys.customerErrorMessage && keys.customerErrorMessage.message))) || (ksRaw && ksRaw.err) || ('status ' + (ksRaw && ksRaw.status)));
+    if (na && (na.cuenta || (na.cuentasDetalle && na.cuentasDetalle.length))) {
+      return { cedula, nombre: na.nombre || null, tipoId: na.tipoId || null, personType: null,
+        cuenta: na.cuenta || null, tipoCuenta: na.tipoCuenta || null,
+        cuentasDetalle: na.cuentasDetalle || [],
+        banco: null, bancoId: null, estado: null, statusDirectory: null, preferredIndicator: null,
+        consent: na.consent || null, effDt: null, effDtConsent: null,
+        llaves: [], keysDetalle: [],
+        saldo: null, saldos: [], saldoStatus: null, saldoNota: null,
+        fuente: 'graphql-noauth', parcial: true,
+        tarjetas: na.tarjetas || [], tieneTarjeta: na.tieneTarjeta,
+        email: na.email || null, celular: na.celular || null,
+        error: null, status: 200, _ksErr: err };
+    }
     return { cedula, status: ksRaw && ksRaw.status, error: err };
   }
   const acc = keys.account, person = keys.personInfo || {};
