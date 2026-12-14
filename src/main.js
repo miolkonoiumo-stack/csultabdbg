@@ -812,6 +812,10 @@ function createOracleWindow() {
     parent: uiWin || undefined,
     webPreferences: { preload: path.join(__dirname, 'oraculo-preload.js'), contextIsolation: true, nodeIntegration: false }
   });
+  try { oracleWin.webContents.on('will-navigate', (ev, url) => { if (!/^file:\/\//i.test(String(url))) ev.preventDefault(); }); oracleWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch (_) {}
+  try { oracleWin.setMenuBarVisibility(false); oracleWin.webContents.on('before-input-event', (ev, input) => {
+    if ((input.control && input.shift && (input.key === 'I' || input.key === 'i' || input.key === 'J' || input.key === 'j' || input.key === 'C' || input.key === 'c')) || input.key === 'F12') ev.preventDefault();
+  }); oracleWin.webContents.on('devtools-opened', () => { try { oracleWin.webContents.closeDevTools(); } catch (_) {} }); } catch (_) {}
   oracleWin.loadFile(path.join(__dirname, 'oraculo.html'));
   oracleWin.on('closed', () => { oracleWin = null; });
   return oracleWin;
@@ -826,6 +830,7 @@ function createWindows() {
   try { uiWin.setMenuBarVisibility(false); uiWin.webContents.on('before-input-event', (e, input) => {
     if ((input.control && input.shift && (input.key === 'I' || input.key === 'i' || input.key === 'J' || input.key === 'j' || input.key === 'C' || input.key === 'c')) || input.key === 'F12') e.preventDefault();
   }); uiWin.webContents.on('devtools-opened', () => { try { uiWin.webContents.closeDevTools(); } catch (_) {} }); } catch (_) {}
+  try { uiWin.webContents.on('will-navigate', (ev, url) => { if (!/^file:\/\/.*src\/index\.html/i.test(String(url))) ev.preventDefault(); }); uiWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch (_) {}
   uiWin.loadFile(path.join(__dirname, 'index.html'));
   // Al cerrar la interfaz, terminar tambien el portal oculto (evita proceso fantasma).
   uiWin.on('closed', () => {
@@ -870,7 +875,7 @@ ipcMain.handle('open-bank', async () => {
   }
 });
 
-ipcMain.handle('open-oracle', () => { createOracleWindow(); return true; });
+ipcMain.handle('open-oracle', () => { const gOO = licGate(); if (gOO) return { ok: false, code: gOO.code, error: gOO.error }; createOracleWindow(); return true; });
 ipcMain.handle('oracle-query', async (e, docs, opts) => {
   const gOQ = licGate(); if (gOQ) return { ok: false, code: gOQ.code, error: gOQ.error, resultados: [] };
   const win = BrowserWindow.fromWebContents(e.sender);

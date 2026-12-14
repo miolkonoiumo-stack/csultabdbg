@@ -12,10 +12,23 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const oracle = require('./oracle');
+const lic = require('./licencia');
 const { Operador } = require('./operador');
 
 let win = null;
 let operador = null;
+
+// Gate de licencia: este entry es un acceso alterno al oraculo, no puede saltarse la licencia.
+function _licPath() { return path.join(app.getPath('userData'), 'licencia.key'); }
+function oraculoGate() {
+  try {
+    const f = _licPath();
+    if (!fs.existsSync(f)) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:sin_licencia' };
+    const v = lic.verifyLicense(fs.readFileSync(f, 'utf8').trim());
+    if (!v.ok) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (v.motivo || '') };
+    return null;
+  } catch (e) { return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:error' }; }
+}
 
 function getOperador() {
   if (!operador) operador = new Operador((m) => { try { console.log('[op]', m); } catch (_) {} });
@@ -67,6 +80,7 @@ function parseRows(rawInput) {
 // Consulta combinada. El oráculo va en primer plano con rate limit; el operador
 // corre en paralelo en segundo plano y se va adjuntando a cada fila.
 ipcMain.handle('oracle-query', async (e, rawInput, opts) => {
+  const g1 = oraculoGate(); if (g1) return Object.assign({ resultados: [] }, g1);
   const w = BrowserWindow.fromWebContents(e.sender);
   const o = opts || {};
   let rows = parseRows(rawInput);
@@ -167,6 +181,7 @@ ipcMain.handle('oracle-query', async (e, rawInput, opts) => {
 });
 
 ipcMain.handle('oracle-save', async (e, payload) => {
+  const g2 = oraculoGate(); if (g2) return g2;
   try {
     const p = payload || {};
     const defaultName = String(p.defaultName || 'oraculo_bbog.json');
