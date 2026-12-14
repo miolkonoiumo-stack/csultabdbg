@@ -1161,7 +1161,7 @@ function licGate() {
     }
     const ahead = lic.clockAheadOfSeen(app.getPath('userData'));
     if (ahead && ahead.ahead) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
-  } catch (e) { /* anti-reloj es best-effort; la firma y la expiracion siguen mandando */ }
+  } catch (e) { return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' }; }
   return null;
 }
 function currentLicStatus() { return _baseLicStatus(); }

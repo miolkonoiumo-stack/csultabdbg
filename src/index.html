@@ -112,7 +112,7 @@
   .morep { display:inline-block; margin-top:3px; font-size:9.5px; color:#8cc6ff; background:#1f6feb22; border:1px solid #2a5586;
     border-radius:10px; padding:1px 6px; }
   /* panel de detalle */
-  #detail { position:fixed; top:0; right:0; width:440px; height:100vh; background:var(--panel); border-left:1px solid var(--line);
+  #detail { position:fixed; top:0; right:0; width:min(900px, 96vw); height:100vh; background:var(--panel); border-left:1px solid var(--line);
             box-shadow:-8px 0 24px rgba(0,0,0,.4); transform:translateX(100%); transition:transform .18s ease; z-index:50; display:flex; flex-direction:column; }
   #detail.open { transform:translateX(0); }
   #detail .dh { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
@@ -123,22 +123,32 @@
   #detail .kv { display:grid; grid-template-columns:150px 1fr; gap:4px 10px; font-size:12.5px; }
   #detail .kv .k { color:var(--dim); }
   #detail .kv .v { color:var(--txt); word-break:break-word; }
-  #detail .plist { display:flex; flex-direction:column; gap:8px; }
-  #detail .pcard { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
-  #detail .pcard .phead { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
-  #detail .pcard .pacct { font-family:ui-monospace,Consolas,monospace; font-size:13px; letter-spacing:.5px; color:#cfe3ff; }
-  #detail .pcard .pst { margin-left:auto; font-size:10px; color:var(--dim); border:1px solid var(--line); border-radius:10px; padding:1px 7px; }
-  #detail .pcard .pdesc { font-size:11.5px; color:var(--dim); }
-  #detail .bal { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
-  #detail .bal .b { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
-  #detail .bal .b .lbl { font-size:10.5px; color:var(--dim); text-transform:uppercase; }
-  #detail .bal .b .amt { font-size:16px; font-weight:700; color:var(--ok); }
-  .xbtn { background:#2b3542; padding:4px 10px; }
-  .toast { position:fixed; left:50%; bottom:22px; transform:translate(-50%,20px); background:#1f6feb; color:#fff;
-           padding:10px 16px; border-radius:8px; font-size:12.5px; max-width:80vw; opacity:0; pointer-events:none;
-           transition:opacity .2s, transform .2s; z-index:200; box-shadow:0 6px 20px rgba(0,0,0,.45); word-break:break-all; }
-  .toast.show { opacity:1; transform:translate(-50%,0); }
-  #detail .kv .v.strong { font-weight:700; }
+  /* --- Detalle ANCHO: panel tipo ficha horizontal ------------ */
+  #detail { width:min(900px, 96vw); }
+  #detail .db { padding:14px 16px; overflow:auto; overflow-x:auto; }
+  /* Filas de datos clave: etiqueta + valor en linea, para que se lea a lo ancho */
+  #detail .kv { display:grid; grid-template-columns:140px 1fr 140px 1fr; gap:4px 10px; font-size:12.5px; align-items:baseline; }
+  #detail .kv .k { color:var(--dim); }
+  #detail .kv .v { color:var(--txt); word-break:break-word; margin-right:10px; }
+  /* Tabla de productos: UNA FILA por cuenta, columnas horizontales */
+  #detail .ptbl { width:100%; border-collapse:collapse; border:1px solid var(--line); border-radius:8px; overflow:hidden; table-layout:auto; }
+  #detail .ptbl thead th { background:#141c26; color:#9fb0c3; font-size:9.5px; text-transform:uppercase; letter-spacing:.4px; text-align:left; padding:6px 7px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  #detail .ptbl thead th.r { text-align:right; }
+  #detail .ptbl tbody td { padding:6px 7px; border-bottom:1px solid var(--line); font-size:12px; vertical-align:middle; white-space:nowrap; }
+  #detail .ptbl tbody tr:nth-child(even) td { background:#101722; }
+  #detail .ptbl tbody tr:last-child td { border-bottom:0; }
+  #detail .ptbl td.acct { font-family:ui-monospace,Consolas,monospace; letter-spacing:.4px; color:#cfe3ff; }
+  #detail .ptbl td.typ { color:var(--dim); }
+  #detail .ptbl td.num { text-align:right; font-variant-numeric:tabular-nums; color:var(--ok); font-weight:600; }
+  #detail .ptbl td.num.big { font-weight:700; }
+  #detail .ptbl .pst { display:inline-block; font-size:9.5px; color:var(--dim); border:1px solid var(--line); border-radius:10px; padding:0 6px; }
+  #detail .ptbl .nota { color:var(--dim); font-size:11px; white-space:normal; }
+  #detail .balwrap { overflow-x:auto; }
+  #detail .kvrow { display:grid; grid-template-columns:120px 1fr; gap:2px 10px; font-size:12px; padding:3px 0; }
+  #detail .kvrow .k { color:var(--dim); }
+  #detail .kvrow .v { color:var(--txt); word-break:break-word; }
+  #detail .grp h3 { font-size:11.5px; margin:0 0 5px;}
+  #detail .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; }
   #detail .chip { font-size:10px; background:#1f6feb33; color:#79c0ff; padding:1px 6px; border-radius:10px; margin-left:4px; }
   #detail .needBox { background:#1a212b; border:1px dashed #3b4654; border-radius:8px; padding:10px 12px; font-size:12px; color:var(--dim); line-height:1.5; }
   #detail .cards { display:flex; flex-direction:column; gap:8px; }
@@ -280,7 +290,7 @@
     main { grid-template-columns: minmax(0,1fr); grid-template-rows:none; flex:0 0 auto; overflow:visible; }
     .left { border-right:0; border-bottom:1px solid var(--line); max-height:none; height:auto; overflow:visible; }
     .right { height:auto; overflow:visible; }
-    #detail { width:min(520px,100vw); }
+    #detail { width:min(900px, 96vw); }
     .tblscroll { max-height:none; }
   }
   @media (max-width: 760px) {
@@ -1026,31 +1036,49 @@ function openDetail(r){
   html+=`<span class="k">Ciudad</span><span class="v">${r.ciudad||'-'}</span>`;
   html+='</div></div>';
 
-  // --- Productos / Cuentas (lista multi-producto con saldo detallado) ---
+  // --- Productos / Cuentas: TABLA horizontal (fila = producto, columnas = campos) ---
   const props = propList(r);
   html+='<div class="grp"><h3>Productos / Cuentas</h3>';
   if (props.length) {
-    html += '<div class="plist">';
+    html += '<div class="balwrap"><table class="ptbl"><thead><tr>'
+      + '<th>Producto</th><th>Tipo</th><th>Estado</th>'
+      + '<th class="r">Disponible</th><th class="r">Actual</th><th class="r">Extracto</th>'
+      + '<th class="r">Efectivo</th><th class="r">Pendiente</th><th class="r">Limite EF</th>'
+      + '</tr></thead><tbody>';
+    const money = (v) => v != null ? '$ ' + Number(v).toLocaleString('es-CO',{minimumFractionDigits:2}) : '\u2014';
     for (const p of props) {
       const b = p.saldo || null;
-      const cells = b ? [['Disponible',b.Avail],['Actual',b.Current],['Último extracto',b.LastStmBal],['Efectivo disp.',b.CashAvail],['Pend. autorizar',b.PendAuthAmt],['Límite efectivo',b.CashLimit]].filter(function(x){return x[1]!=null;}) : [];
-      html += '<div class="pcard">'
-        + '<div class="phead"><span class="pacct">' + esc(p.cuenta||'-') + '</span><span class="typ">' + esc(String(p.tipo||'').toUpperCase()) + '</span>'
-        + (p.status ? '<span class="pst">' + esc(p.status) + '</span>' : '') + '</div>';
-      if (cells.length) {
-        html += '<div class="bal">' + cells.map(function(x){ return '<div class="b"><div class="lbl">' + x[0] + '</div><div class="amt">$ ' + Number(x[1]).toLocaleString('es-CO',{minimumFractionDigits:2}) + '</div></div>'; }).join('') + '</div>';
+      const tipo = esc(String(p.tipo||'').toUpperCase());
+      const st = (p.status||'-') + (p.activa===false ? ' *inact' : '');
+      if (b) {
+        html += '<tr>'
+          + '<td class="acct">' + esc(p.cuenta||'-') + '</td>'
+          + '<td class="typ">' + tipo + '</td>'
+          + '<td class="typ">' + esc(st) + '</td>'
+          + '<td class="num big">' + money(b.Avail) + '</td>'
+          + '<td class="num">' + money(b.Current) + '</td>'
+          + '<td class="num">' + money(b.LastStmBal) + '</td>'
+          + '<td class="num">' + money(b.CashAvail) + '</td>'
+          + '<td class="num">' + money(b.PendAuthAmt) + '</td>'
+          + '<td class="num">' + money(b.CashLimit) + '</td>'
+          + '</tr>';
       } else {
-        html += '<div class="pdesc">' + (r.error ? 'No disponible: ' + esc(r.error) : ( (r.fuente==='graphql-noauth') ? '\uD83D\uDD12 Saldo requiere sesión' : 'Sin registro de saldo para esta cuenta/tipo' )) + '</div>';
+        const nota = r.error ? esc(r.error) : (r.fuente==='graphql-noauth' ? 'Saldo - requiere sesion' : 'Sin saldo');
+        html += '<tr>'
+          + '<td class="acct">' + esc(p.cuenta||'-') + '</td>'
+          + '<td class="typ">' + tipo + '</td>'
+          + '<td class="typ">' + esc(st) + '</td>'
+          + '<td class="nota" colspan="6">' + nota + '</td>'
+          + '</tr>';
       }
-      html += '</div>';
     }
-    html += '</div>';
+    html += '</tbody></table></div>';
   } else {
-    html += '<div class="kv"><span class="k">Cuenta</span><span class="v">' + (r.cuenta||'-') + ' <span class="chip">' + (r.tipoCuenta||'') + '</span></span></div>';
+    html += '<div class="kvrow"><span class="k">Cuenta</span><span class="v">' + (r.cuenta||'-') + ' <span class="chip">' + (r.tipoCuenta||'') + '</span></span></div>';
   }
-  if (r.banco||r.bancoId) html += '<div class="kv" style="margin-top:8px"><span class="k">Banco</span><span class="v">' + (r.banco||'-') + ' (' + (r.bancoId||'-') + ')</span></div>';
-  if (r.consent!=null) html += '<div class="kv"><span class="k">Consentimiento</span><span class="v">' + (r.consent==='1'||r.consent===1?'Sí (autoriza)':r.consent) + '</span></div>';
-  if (r.saldoNota && !r.saldo) html += '<div class="kv"><span class="k">Nota</span><span class="v">' + esc(r.saldoNota) + '</span></div>';
+  if (r.banco||r.bancoId) html += '<div class="kvrow" style="margin-top:6px"><span class="k">Banco</span><span class="v">' + (r.banco||'-') + ' (' + (r.bancoId||'-') + ')</span></div>';
+  if (r.consent!=null) html += '<div class="kvrow"><span class="k">Consentimiento</span><span class="v">' + (r.consent==='1'||r.consent===1?'Si (autoriza)':r.consent) + '</span></div>';
+  if (r.saldoNota && !r.saldo) html += '<div class="kvrow"><span class="k">Nota</span><span class="v">' + esc(r.saldoNota) + '</span></div>';
   html+='</div>';
 
   // --- Tarjetas ---

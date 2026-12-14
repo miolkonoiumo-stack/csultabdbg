@@ -114,9 +114,14 @@ function _safeEqual(a, b) {
   return crypto.timingSafeEqual(ba, bb);
 }
 
+// Version de esquema de licencia. 1 = licencias antiguas (sin campo ver), 2 = nuevas.
+// Las licencias v2 son las UNICAS validas en la version actual del programa (v2+).
+const LIC_VER = 2;
+
 // Crea el texto de licencia (para firmar/emitir). payload = {hwid, exp, dias, emitida, id}
 function makeLicense(payload) {
   const p = {
+    ver: LIC_VER,                    // version del esquema (v1 no lo tenia -> queda INVALIDO)
     hwid: payload.hwid,
     exp: payload.exp || null,        // ISO date (fin de licencia) o null = sin fecha tope pero con dias
     dias: payload.dias || null,      // numero de dias desde emitida
@@ -141,6 +146,7 @@ function verifyLicense(licText) {
     let p;
     try { p = JSON.parse(Buffer.from(payloadStr, 'base64url').toString('utf8')); }
     catch (e) { return { ok: false, motivo: 'payload_corrupto' }; }
+    if (Number(p.ver || 1) < LIC_VER) return { ok: false, motivo: 'version_antigua', ver: Number(p.ver || 1), verRequerida: LIC_VER };
 
     const hwidActual = computeHWID();
     if (p.hwid !== hwidActual) return { ok: false, motivo: 'otro_equipo', hwidActual, hwidLic: p.hwid };
@@ -222,4 +228,4 @@ function clockAheadOfSeen(userDataDir) {
   } catch (e) { return { ahead: false }; }
 }
 
-module.exports = { computeHWID, softFingerprint, makeLicense, verifyLicense, antiClockRollback, clockBeforeIssue, clockAheadOfSeen };
+module.exports = { LIC_VER, computeHWID, softFingerprint, makeLicense, verifyLicense, antiClockRollback, clockBeforeIssue, clockAheadOfSeen };

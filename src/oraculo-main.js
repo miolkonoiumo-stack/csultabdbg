@@ -26,6 +26,13 @@ function oraculoGate() {
     if (!fs.existsSync(f)) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:sin_licencia' };
     const v = lic.verifyLicense(fs.readFileSync(f, 'utf8').trim());
     if (!v.ok) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (v.motivo || '') };
+    // anti-reloj igual que el gate principal (H-01)
+    try {
+      const r = lic.antiClockRollback(app.getPath('userData'));
+      if (r && r.sospecha && lic.clockBeforeIssue((v.datos && v.datos.emitida) || '')) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
+      const ahead = lic.clockAheadOfSeen(app.getPath('userData'));
+      if (ahead && ahead.ahead) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
+    } catch (e2) { /* best-effort */ }
     return null;
   } catch (e) { return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:error' }; }
 }
