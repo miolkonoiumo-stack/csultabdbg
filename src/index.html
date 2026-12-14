@@ -997,7 +997,9 @@ function dtRow(r){
 
   const contact = [];
   if (r.email) contact.push('<div class="dt-c">' + esc(r.email) + '</div>');
-  if (r.celular || r.tel4) contact.push('<div class="dt-c mono">' + esc(r.celular || ('****' + r.tel4)) + '</div>');
+  if (r.celular) contact.push('<div class="dt-c mono" title="Celular (core: cellPhone)">' + esc(r.celular) + '</div>');
+  if (r.telefono && r.telefono !== r.celular && r.telefono !== '0000000') contact.push('<div class="dt-c mono dim" title="Teléfono (core: phone)">tel ' + esc(r.telefono) + '</div>');
+  if (!r.celular && r.tel4) contact.push('<div class="dt-c mono">' + esc('****' + r.tel4) + '</div>');
   if (r.ciudad) contact.push('<div class="dt-c dim">' + esc(r.ciudad) + '</div>');
   const contactCell = contact.length ? contact.join('') : '<span class="dim-dash">-</span>';
 

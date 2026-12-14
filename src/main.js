@@ -546,6 +546,7 @@ async function consultarCedula(cedula) {
     if (na.cuenta) { out.cuenta = na.cuenta; out.tipoCuenta = out.tipoCuenta || na.tipoCuenta; }
     out.email = out.email || na.email || null;
     out.celular = na.celular || null;
+    out.telefono = na.telefono || null;
     out.direccion = na.direccion || null;
     out.ciudad = na.ciudad || null;
     if (na.tarjetas && na.tarjetas.length) { out.tarjetas = na.tarjetas; out.tieneTarjeta = true; }
@@ -625,7 +626,7 @@ async function consultarDocLite(cedula) {
         estado: null, statusDirectory: null, preferredIndicator: null, consent: na.consent || null,
         effDt: null, effDtConsent: null, llaves: [], keysDetalle: [],
         tarjetas: na.tarjetas || [], tieneTarjeta: na.tieneTarjeta,
-        email: na.email || null, celular: na.celular || null,
+        email: na.email || null, celular: na.celular || null, telefono: na.telefono || null, telefono: na.telefono || null,
         saldo: null, saldos: [], saldoStatus: null, saldoNota: 'Sin sesión: saldo no disponible',
         fuente: 'graphql-noauth', error: null, status: 200, parcial: true };
     }
@@ -653,7 +654,7 @@ async function consultarDocLite(cedula) {
         saldo: null, saldos: [], saldoStatus: null, saldoNota: null,
         fuente: 'graphql-noauth', parcial: true,
         tarjetas: na.tarjetas || [], tieneTarjeta: na.tieneTarjeta,
-        email: na.email || null, celular: na.celular || null,
+        email: na.email || null, celular: na.celular || null, telefono: na.telefono || null,
         error: null, status: 200, _ksErr: err };
     }
     return { cedula, status: ksRaw && ksRaw.status, error: err };
@@ -680,7 +681,7 @@ async function consultarDocLite(cedula) {
     saldo: null, saldos: [], saldoStatus: null, saldoNota: null,
     fuente: 'sesion',
     tarjetas: (na && na.tarjetas) || [], tieneTarjeta: na ? na.tieneTarjeta : null,
-    email: (na && na.email) || null, celular: (na && na.celular) || null,
+    email: (na && na.email) || null, celular: (na && na.celular) || null, telefono: (na && na.telefono) || null,
     error: null, status: 200
   };
 }
