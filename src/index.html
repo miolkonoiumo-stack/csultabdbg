@@ -484,15 +484,22 @@ $('btnUnblock').onclick = async () => {
 };
 
 // ---- Gate de licencia ----
+let LIC_OK = false;
+function aplicarEstadoLicencia(activa) {
+  LIC_OK = !!activa;
+  const ids = ['btnConsultar', 'btnCSV', 'btnJSON', 'btnDemo'];
+  for (const id of ids) { const b = $(id); if (b) b.disabled = !activa || (id !== 'btnConsultar' && !lastResults.length); }
+  const g = $('licBox'); if (g) g.style.display = activa ? '' : 'none';
+}
 async function refrescarLicencia() {
   try {
     const s = await window.BBAPI.licStatus();
     const rest = s.restanteMs;
     let rt = '';
     if (rest != null) { const d = Math.floor(rest/86400000), h = Math.floor((rest%86400000)/3600000); rt = ' · '+d+'d '+h+'h'; }
-    if (s.activa) { setBadge($('licBadge'), 'licencia: activa' + rt, 'ok'); $('licGate').classList.remove('show'); }
-    else { setBadge($('licBadge'), 'licencia: ' + (s.motivo||'no'), 'err'); mostrarGate(s); }
-  } catch (e) {}
+    if (s.activa) { setBadge($('licBadge'), 'licencia: activa' + rt, 'ok'); $('licGate').classList.remove('show'); aplicarEstadoLicencia(true); }
+    else { setBadge($('licBadge'), 'licencia: ' + (s.motivo||'no'), 'err'); aplicarEstadoLicencia(false); mostrarGate(s); }
+  } catch (e) { aplicarEstadoLicencia(false); }
 }
 async function mostrarGate(s) {
   const g = $('licGate'); g.classList.add('show');
@@ -647,6 +654,7 @@ function buildCSV(data){
 }
 
 async function exportar(formato){
+  if (!LIC_OK) { try { await refrescarLicencia(); } catch(e) {} if (!LIC_OK) { mostrarGate({ motivo: 'sin_licencia' }); return; } }
   const data = filtered.length ? filtered : lastResults;
   if (!data || !data.length) { alert('Todavía no hay resultados. Consulta al menos 1 registro y vuelve a intentar.'); return; }
   const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');

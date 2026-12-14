@@ -6,7 +6,9 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win portable",
-    "dist:oraculo": "electron-builder --config electron-builder-oraculo.json --win portable"
+    "dist:oraculo": "electron-builder --config electron-builder-oraculo.json --win portable",
+    "dist:nsis": "electron-builder --win nsis",
+    "dist:all": "electron-builder --win portable nsis"
   },
   "author": "Manolo",
   "license": "UNLICENSED",
@@ -30,10 +32,22 @@
     ],
     "win": {
       "target": [
-        "portable"
+        "portable",
+        "nsis"
       ],
       "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ConsultaBBOG",
+      "artifactName": "ConsultaBBOG-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "ConsultaBBOG-${version}-portable.${ext}"
     }
   }
 }
-

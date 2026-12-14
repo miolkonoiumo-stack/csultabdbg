@@ -71,3 +71,6 @@ licencias_emitidas/
 /main.js
 
 Saldo_7_Documentos*.xlsx
+
+# Backups de edicion
+*.bak*

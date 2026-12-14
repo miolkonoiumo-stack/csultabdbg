@@ -13,8 +13,7 @@ const gsa = require('./graphql-sin-auth');
 let noAuthCache = { at: 0, ok: false };
 ipcMain.handle('consulta-noauth', async (e, cedula, identType) => {
   // Gate de licencia: tampoco el modo sin sesión puede consultar sin licencia.
-  const lsNA = currentLicStatus();
-  if (!lsNA.activa) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (lsNA.motivo || '') };
+  const gNA = licGate(); if (gNA) return gNA;
   const doc = String(cedula == null ? '' : cedula).replace(/[^\dA-Za-z]/g, '').trim();
   if (!doc) return { ok: false, error: 'Cédula vacía' };
   if (!gsa.ready()) return { ok: false, error: 'Faltan dependencias tweetnacl/crypto-js (npm install)' };
@@ -873,14 +872,14 @@ ipcMain.handle('open-bank', async () => {
 
 ipcMain.handle('open-oracle', () => { createOracleWindow(); return true; });
 ipcMain.handle('oracle-query', async (e, docs, opts) => {
-  const lsO = currentLicStatus();
-  if (!lsO.activa) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (lsO.motivo || ''), resultados: [] };
+  const gOQ = licGate(); if (gOQ) return { ok: false, code: gOQ.code, error: gOQ.error, resultados: [] };
   const win = BrowserWindow.fromWebContents(e.sender);
   return await oracle.queryMany(docs, opts, (p) => {
     try { if (win && !win.isDestroyed()) win.webContents.send('oracle-progress', p); } catch (_) {}
   });
 });
 ipcMain.handle('oracle-save', async (e, payload) => {
+  const gOS = licGate(); if (gOS) return gOS;
   try {
     const p = payload || {};
     const defaultName = String(p.defaultName || 'oraculo_bbog.json');
@@ -938,19 +937,11 @@ ipcMain.handle('reload-bank', async () => {
 ipcMain.handle('init', async () => { const ok = await waitSpa(); return { ok, error: lastError }; });
 ipcMain.handle('set-token', async (e, t) => { manualToken = t || null; if (ready) await run(`window.__BB.setToken(${JSON.stringify(manualToken||'')})`).catch(()=>{}); return true; });
 ipcMain.handle('raw-call', async (e, route, body) => {
-  const lsRaw = currentLicStatus();
-  if (!lsRaw.activa) return { status: 403, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (lsRaw.motivo || '') };
+  const gRaw = licGate(); if (gRaw) return { status: 403, code: gRaw.code, error: gRaw.error };
   return await run(`window.__BB.raw(${JSON.stringify(String(route))}, ${JSON.stringify(body||{})})`).catch(err => ({ status: 0, diagErr: String(err && err.message || err) })); });
 ipcMain.handle('consulta-lote', async (e, cedulas, opts) => {
   // Gate de licencia: no consulta sin licencia activa (anti-bypass de UI)
-  const ls = currentLicStatus();
-  if (!ls.activa) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (ls.motivo || '') };
-  // Anti-retroceso de reloj en cada lote (auto-sanable: solo bloquea si el reloj va
-  // claramente atrasado respecto a la emision de la licencia, y se recupera solo cuando el reloj vuelve).
-  const clock = lic.antiClockRollback(app.getPath('userData'));
-  if (clock.sospecha && lic.clockBeforeIssue((ls.datos && ls.datos.emitida) || '')) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
-  const ahead = lic.clockAheadOfSeen(app.getPath('userData'));
-  if (ahead.ahead) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
+  const gLote = licGate(); if (gLote) return gLote;
   const arr = (cedulas || []).map(s => String(s).trim()).filter(Boolean);
   if (!arr.length) return { ok: false, code: 'VACIO', error: 'No hay cédulas para consultar.' };
   if (arr.length > MAX_LOTE) return { ok: false, code: 'LIMITE', error: 'Máximo ' + MAX_LOTE + ' documentos por lote (recibidos ' + arr.length + '). Divide la lista.' };
@@ -1042,6 +1033,7 @@ function guardarSeguro(destino, contenido, defaultName) {
 //   dialogos bloqueados), guarda directo en Documents/Downloads/userData.
 // - payload.direct = true  -> se salta el dialogo y guarda directo (respaldo de la UI).
 ipcMain.handle('export-file', async (e, payload) => {
+  const gEF = licGate(); if (gEF) return gEF;
   try {
     const p = payload || {};
     const defaultName = String(p.defaultName || 'consulta_bbog.csv');
@@ -1094,12 +1086,32 @@ function readLicenseFile() {
   try { if (fs.existsSync(LICENSE_FILE)) return fs.readFileSync(LICENSE_FILE, 'utf8').trim(); } catch (e) {}
   return null;
 }
-function currentLicStatus() {
+function _baseLicStatus() {
   const txt = readLicenseFile();
   if (!txt) return { activa: false, motivo: 'sin_licencia', hwid: lic.computeHWID() };
   const v = lic.verifyLicense(txt);
-  return { activa: v.ok, motivo: v.motivo, hwid: lic.computeHWID(), datos: v.datos || null, restanteMs: v.restanteMs != null ? v.restanteMs : null };
+  let rest = v.restanteMs != null ? v.restanteMs : null;
+  if (rest != null && rest < 0) rest = 0; // cosmetica: nunca negativo
+  return { activa: v.ok, motivo: v.motivo, hwid: lic.computeHWID(), datos: v.datos || null, restanteMs: rest };
 }
+// Gate central: licencia + anti-retroceso de reloj. TODOS los IPC que tocan la
+// red pasan por aqui (no solo el lote). Devuelve null si pasa; si no, el objeto
+// de error { ok:false, code, error } listo para retornar al renderer.
+function licGate() {
+  const st = _baseLicStatus();
+  if (!st.activa) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (st.motivo || '') };
+  try {
+    // anti-retroceso: actualiza el maximo visto y avisa si el reloj se fue al futuro
+    const r = lic.antiClockRollback(app.getPath('userData'));
+    if (r && r.sospecha) {
+      if (lic.clockBeforeIssue((st.datos && st.datos.emitida) || '')) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
+    }
+    const ahead = lic.clockAheadOfSeen(app.getPath('userData'));
+    if (ahead && ahead.ahead) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
+  } catch (e) { /* anti-reloj es best-effort; la firma y la expiracion siguen mandando */ }
+  return null;
+}
+function currentLicStatus() { return _baseLicStatus(); }
 
 ipcMain.handle('lic-hwid', () => lic.computeHWID());
 ipcMain.handle('lic-status', () => currentLicStatus());
