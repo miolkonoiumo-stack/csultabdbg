@@ -1,0 +1,39 @@
+{
+  "name": "consulta-bbog",
+  "version": "1.0.0",
+  "description": "Consulta de datos y saldos BBOG (cedula -> titular/cuenta/llaves + saldo) - herramienta autorizada de auditoria",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable",
+    "dist:oraculo": "electron-builder --config electron-builder-oraculo.json --win portable"
+  },
+  "author": "Manolo",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "crypto-js": "^4.2.0",
+    "node-forge": "^1.4.4",
+    "playwright": "^1.65.0",
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "co.auditoria.consultabbog",
+    "productName": "ConsultaBBOG",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "assets/icon.ico"
+    }
+  }
+}
+

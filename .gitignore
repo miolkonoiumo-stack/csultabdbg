@@ -1,0 +1,73 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-oraculo/
+release/
+*.log
+build_log*
+*.err
+out.log
+
+# Binarios
+*.exe
+*.msi
+*.zip
+*.nsis.*
+
+# Probe / evidencia de auditoria
+_*.cjs
+_*.js
+_*.json
+_*.txt
+_*.png
+_*.jpg
+_*.jsonl
+_*.csv
+_*.xlsx
+_*.md
+*.html.bak
+_chunks/
+_auth_chunks/
+_authjs/
+_login_evidence/
+_operador_asar/
+evidence/
+
+# Resultados y capturas
+resultado*.csv
+resultado*.json
+resultado*.xlsx
+Resultado*.xlsx
+Resultado*.xlsx
+Contactos_*.xlsx
+contactos_*.csv
+contactos_*.json
+tarjetas_bbog.json
+clientes_ejemplo.txt
+chunks_list.txt
+*.png
+*.jpg
+banner_shot.*
+
+# Credenciales / licencias emitidas
+*.key
+*.pem
+licencias_emitidas/
+
+# Scripts de exploracion (suelven quedar regados en la raiz; NO parte de la app)
+*.bat
+*.ps1
+*.py
+
+# Scripts sueltos de raiz (probes). Solo se versiona el tooling de licencias.
+/[0-9a-zA-Z]*.cjs
+!/emitir_licencia.cjs
+!/emitir_batch.cjs
+!/gen_secret.cjs
+!/gen_secret2.cjs
+
+
+# Copias viejas en raiz (la app usa package.json -> src/main.js)
+/main.js
+
+Saldo_7_Documentos*.xlsx

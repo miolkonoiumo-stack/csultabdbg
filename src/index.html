@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Consulta BBOG</title>
+<style>
+  :root { --bg:#0f1419; --panel:#1a212b; --line:#2b3542; --txt:#e6edf3; --dim:#8b98a5; --acc:#2f81f7; --ok:#3fb950; --warn:#d29922; --err:#f85149; --purple:#a371f7; }
+  html, body { height:100%; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--txt); font-size:14px; display:flex; flex-direction:column; }
+  header { padding:12px 18px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:10px; border:1px solid var(--line); color:var(--dim); }
+  .badge.ok { color:var(--ok); border-color:var(--ok); }
+  .badge.err { color:var(--err); border-color:var(--err); }
+  .badge.warn { color:var(--warn); border-color:var(--warn); }
+  .toolbar { padding:10px 18px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  button.mini { padding:6px 10px; font-size:12px; font-weight:500; background:#232c38; }
+  /* switch "Incluir saldo" */
+  .switch { display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+  .switch input { display:none; }
+  .switch .tick { width:40px; height:22px; border-radius:11px; background:#2b3542; position:relative; transition:background .15s; flex:0 0 auto; }
+  .switch .tick::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#8b98a5; transition:transform .15s, background .15s; }
+  .switch input:checked + .tick { background:#1f6feb55; }
+  .switch input:checked + .tick::after { transform:translateX(18px); background:var(--acc); }
+  .switch-label { font-size:12.5px; font-weight:600; color:var(--txt); }
+  /* panel izquierdo */
+  .left-actions { display:flex; gap:8px; }
+  .left-actions button { flex:1; padding:7px 8px; font-size:12px; font-weight:500; }
+  .infoCard { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; margin-top:4px; }
+  .infoTitle { font-size:12.5px; font-weight:700; color:var(--txt); margin-bottom:8px; }
+  .infoList { margin:0 0 8px 0; padding-left:16px; color:var(--dim); font-size:12px; line-height:1.7; }
+  .infoList li::marker { color:var(--ok); }
+  .infoNote { font-size:11.5px; color:var(--dim); line-height:1.5; border-top:1px solid var(--line); padding-top:8px; }
+  .tag-noauth { font-size:9px; background:#1f6feb33; color:#79c0ff; padding:1px 5px; border-radius:4px; vertical-align:middle; white-space:nowrap; }
+  .need-sesion { font-size:11px; color:var(--dim); background:#ffffff0d; border:1px dashed #3b4654; border-radius:4px; padding:1px 6px; white-space:nowrap; }
+  .dim-dash { color:#4a5560; }
+  .adv { margin-top:8px; }
+  .adv summary { cursor:pointer; color:var(--dim); font-size:12px; padding:4px 0; }
+  .adv .row { margin-top:8px; }
+  .adv input[type=text] { margin-bottom:6px; }
+  /* aviso de saldo arriba de la tabla */
+  #saldoHint { display:none; background:#1f2a3a; border:1px solid #2f4a6b; color:#9dc0ea; font-size:12px; padding:7px 12px; border-radius:6px; margin-bottom:10px; display:none; }
+  #saldoHint b { color:#cfe3ff; }
+  button { background:var(--acc); color:#fff; border:0; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:13px; font-weight:600; }
+  button.secondary { background:#2b3542; }
+  button:hover { filter:brightness(1.1); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  main { display:grid; grid-template-columns: 300px 1fr; flex:1 1 auto; min-height:0; }
+  .left { border-right:1px solid var(--line); padding:14px; display:flex; flex-direction:column; gap:10px; overflow:auto; }
+  .right { overflow:auto; padding:14px; }
+  textarea { width:100%; height:200px; background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:10px; font-family: ui-monospace, monospace; font-size:13px; resize:vertical; }
+  .hint { color:var(--dim); font-size:12px; line-height:1.5; }
+  .filters { padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .filters label { font-size:12px; color:var(--dim); display:flex; flex-direction:column; gap:2px; }
+  .filters select, .filters input { background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:5px; padding:5px 7px; font-size:12.5px; }
+  .filters input[type=number] { width:110px; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { position:sticky; top:0; background:var(--panel); font-weight:600; color:var(--dim); cursor:pointer; user-select:none; }
+  th:hover { color:var(--txt); }
+  tr.row { cursor:pointer; }
+  tr.row:hover td { background:#161d26; }
+  tr.row.sel td { background:#1e2a3a; }
+  .saldo { font-weight:700; color:var(--ok); }
+  .err-cell { color:var(--err); }
+  .keys { color:var(--dim); font-size:11px; }
+  input[type=text] { width:100%; background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .summary { color:var(--dim); font-size:12px; margin-bottom:8px; }
+  /* ===== Tabla de resultados v2 (ronda 11) ===== */
+  .reswrap { background:linear-gradient(180deg,#131a23,#0f1419); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .theader { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); background:#141c26; flex-wrap:wrap; }
+  .theader .tname { font-size:12px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--dim); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; }
+  .chipstat { font-size:11px; padding:3px 9px; border-radius:20px; border:1px solid var(--line); color:var(--dim); background:#0f1419; white-space:nowrap; }
+  .chipstat b { color:var(--txt); }
+  .chipstat.ok { border-color:#2f6b3a; color:#7ee2a0; background:#12261a; }
+  .chipstat.warn { border-color:#6b5a20; color:#e3c46a; background:#241f12; }
+  .chipstat.bad { border-color:#6b2a2a; color:#ff9b90; background:#261415; }
+  table#tbl { border-collapse:separate; border-spacing:0; font-size:12.5px; }
+  table#tbl thead th { position:sticky; top:0; z-index:2; background:#141c26; color:#9fb0c3; font-size:10.5px; letter-spacing:.5px;
+    text-transform:uppercase; padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  table#tbl thead th:first-child { border-top-left-radius:0; }
+  table#tbl tbody td { padding:10px 12px; border-bottom:1px solid #1f2937; vertical-align:middle; }
+  table#tbl tbody tr.row { transition:background .12s; }
+  table#tbl tbody tr.row:nth-child(even) td { background:#101722; }
+  table#tbl tbody tr.row:hover td { background:#172231; }
+  table#tbl tbody tr.row.sel td { background:#1c2d43; }
+  table#tbl tbody tr.row.sel td:first-child { box-shadow:inset 3px 0 0 var(--acc); }
+  .idxnum { color:var(--dim); font-size:11px; font-variant-numeric:tabular-nums; }
+  .cel { display:flex; align-items:center; gap:8px; }
+  .avatar { width:30px; height:30px; border-radius:50%; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+    font-size:11px; font-weight:700; color:#dbe7f5; background:linear-gradient(135deg,#2f4a6b,#1f3349); border:1px solid #35506e; }
+  .nm { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .nm .n1 { font-weight:600; color:var(--txt); line-height:1.15; }
+  .nm .n2 { font-size:10.5px; color:var(--dim); letter-spacing:.2px; }
+  .acct { font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#cfe3ff; letter-spacing:.4px; }
+  .typ { display:inline-block; font-size:9.5px; font-weight:700; padding:2px 6px; border-radius:4px; background:#1f6feb2e;
+    color:#8cc6ff; border:1px solid #2a5586; letter-spacing:.4px; }
+  .bankchip { display:inline-block; font-size:10px; padding:2px 7px; border-radius:20px; border:1px solid var(--line); color:#b6c4d2; background:#0f1620; }
+  .est { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; color:#9fe0ac; }
+  .est::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 6px #3fb95099; }
+  .est.mut { color:var(--dim); }
+  .est.mut::before { background:#4a5560; box-shadow:none; }
+  .saldoCell { display:flex; flex-direction:column; gap:2px; }
+  .saldoCell .big { font-size:14px; font-weight:800; color:var(--ok); font-variant-numeric:tabular-nums; }
+  .saldoCell .sub { font-size:10px; color:var(--dim); }
+  .act { color:#8cc6ff; text-decoration:none; }
+  .tag-noauth { font-size:8.5px; background:#1f6feb33; color:#79c0ff; padding:1px 5px; border-radius:4px; vertical-align:middle; white-space:nowrap; }
+  .morep { display:inline-block; margin-top:3px; font-size:9.5px; color:#8cc6ff; background:#1f6feb22; border:1px solid #2a5586;
+    border-radius:10px; padding:1px 6px; }
+  /* panel de detalle */
+  #detail { position:fixed; top:0; right:0; width:440px; height:100vh; background:var(--panel); border-left:1px solid var(--line);
+            box-shadow:-8px 0 24px rgba(0,0,0,.4); transform:translateX(100%); transition:transform .18s ease; z-index:50; display:flex; flex-direction:column; }
+  #detail.open { transform:translateX(0); }
+  #detail .dh { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
+  #detail .dh h2 { font-size:15px; margin:0; flex:1; }
+  #detail .db { padding:14px 16px; overflow:auto; }
+  #detail .grp { margin-bottom:14px; }
+  #detail .grp h3 { font-size:12px; color:var(--purple); margin:0 0 6px; text-transform:uppercase; letter-spacing:.5px; }
+  #detail .kv { display:grid; grid-template-columns:150px 1fr; gap:4px 10px; font-size:12.5px; }
+  #detail .kv .k { color:var(--dim); }
+  #detail .kv .v { color:var(--txt); word-break:break-word; }
+  #detail .plist { display:flex; flex-direction:column; gap:8px; }
+  #detail .pcard { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  #detail .pcard .phead { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  #detail .pcard .pacct { font-family:ui-monospace,Consolas,monospace; font-size:13px; letter-spacing:.5px; color:#cfe3ff; }
+  #detail .pcard .pst { margin-left:auto; font-size:10px; color:var(--dim); border:1px solid var(--line); border-radius:10px; padding:1px 7px; }
+  #detail .pcard .pdesc { font-size:11.5px; color:var(--dim); }
+  #detail .bal { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  #detail .bal .b { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  #detail .bal .b .lbl { font-size:10.5px; color:var(--dim); text-transform:uppercase; }
+  #detail .bal .b .amt { font-size:16px; font-weight:700; color:var(--ok); }
+  .xbtn { background:#2b3542; padding:4px 10px; }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translate(-50%,20px); background:#1f6feb; color:#fff;
+           padding:10px 16px; border-radius:8px; font-size:12.5px; max-width:80vw; opacity:0; pointer-events:none;
+           transition:opacity .2s, transform .2s; z-index:200; box-shadow:0 6px 20px rgba(0,0,0,.45); word-break:break-all; }
+  .toast.show { opacity:1; transform:translate(-50%,0); }
+  #detail .kv .v.strong { font-weight:700; }
+  #detail .chip { font-size:10px; background:#1f6feb33; color:#79c0ff; padding:1px 6px; border-radius:10px; margin-left:4px; }
+  #detail .needBox { background:#1a212b; border:1px dashed #3b4654; border-radius:8px; padding:10px 12px; font-size:12px; color:var(--dim); line-height:1.5; }
+  #detail .cards { display:flex; flex-direction:column; gap:8px; }
+  #detail .card { background:linear-gradient(135deg,#1f3a5f,#16283f); border:1px solid #2f4a6b; border-radius:10px; padding:12px 14px; position:relative; }
+  #detail .card .cbrand { font-size:10px; font-weight:700; color:#9dc0ea; letter-spacing:1px; }
+  #detail .card .cnum { font-family:ui-monospace,monospace; font-size:16px; letter-spacing:1.5px; margin:8px 0; color:#fff; }
+  #detail .card .crow { display:flex; justify-content:space-between; font-size:11px; color:#9dc0ea; }
+  #detail .card .cest { margin-top:6px; font-size:10.5px; color:var(--warn); }
+  #detail .card .cest.ok { color:var(--ok); }
+  /* logo en header */
+  header img.logo { width:30px; height:30px; border-radius:6px; object-fit:cover; }
+  /* boton desbloqueo */
+  #btnUnblock { background:var(--warn); color:#1a1a1a; }
+  /* banner desarrollador - llamativo + animado */
+  @keyframes bannerShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+  @keyframes bannerGlow { 0%,100%{box-shadow:0 0 0 rgba(0,255,140,0)} 50%{box-shadow:0 0 18px rgba(0,255,140,.55)} }
+  @keyframes waPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+  @keyframes sheen { 0%{left:-60%} 60%,100%{left:130%} }
+  #devBanner { position:relative; display:flex; align-items:center; gap:12px; padding:9px 18px; cursor:pointer; user-select:none;
+               font-size:13px; color:#03140b; overflow:hidden;
+               background:linear-gradient(90deg,#00e676,#00c853,#00bfa5,#00c853,#00e676); background-size:300% 100%;
+               animation:bannerShift 6s ease infinite, bannerGlow 3s ease-in-out infinite; border-bottom:2px solid #00ff9d; }
+  #devBanner::before { content:''; position:absolute; top:0; height:100%; width:40%; left:-60%;
+               background:linear-gradient(120deg,transparent,rgba(255,255,255,.55),transparent); transform:skewX(-20deg); animation:sheen 4.5s ease-in-out infinite; }
+  #devBanner:hover { filter:brightness(1.06); }
+  #devBanner .fire { font-size:18px; animation:waPulse 1.4s ease-in-out infinite; }
+  #devBanner .pill { background:rgba(0,0,0,.18); color:#03140b; font-weight:800; padding:3px 10px; border-radius:20px; letter-spacing:.3px; }
+  #devBanner .txt { font-weight:600; }
+  #devBanner .cta { margin-left:auto; background:#03140b; color:#00ff9d; font-weight:800; padding:6px 14px; border-radius:20px; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  #devBanner .cta .wa { font-size:15px; animation:waPulse 1.4s ease-in-out infinite; }
+  #devBanner:hover .cta { background:#0a2a18; }
+  /* licencia gate */
+  #licGate { position:fixed; inset:0; background:rgba(8,11,15,.97); z-index:999; display:none;
+             align-items:center; justify-content:center; padding:20px; }
+  #licGate.show { display:flex; }
+  #licGate .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; max-width:520px; width:100%;
+                   padding:26px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  #licGate .card img { width:80px; height:80px; border-radius:14px; display:block; margin:0 auto 14px; }
+  #licGate h2 { margin:0 0 6px; text-align:center; font-size:19px; }
+  #licGate p.sub { text-align:center; color:var(--dim); margin:0 0 18px; font-size:13px; }
+  #licGate .hwid-box { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-family:ui-monospace,monospace;
+                       font-size:14px; letter-spacing:1px; color:var(--acc); text-align:center; margin-bottom:8px; word-break:break-all; }
+  #licGate .lbl2 { font-size:11.5px; color:var(--dim); margin-bottom:4px; display:block; }
+  #licGate textarea { height:90px; margin-bottom:10px; }
+  #licGate .msg { font-size:12.5px; min-height:18px; margin-top:8px; text-align:center; }
+  #licGate .msg.err { color:var(--err); }
+  #licGate .msg.ok { color:var(--ok); }
+  #licInfo { font-size:11px; color:var(--dim); }
+  /* barra de enfriamiento entre lotes */
+  #coolBar { display:none; padding:9px 18px 11px; background:var(--panel); border-bottom:1px solid var(--line); }
+  #coolBar.show { display:block; }
+  #coolBar .cool-head { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:var(--warn); margin-bottom:5px; font-weight:600; }
+  #coolClock { font-family:ui-monospace,monospace; font-size:13px; color:var(--txt); }
+  #coolTrack { height:9px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  #coolFill { height:100%; width:0%; background:linear-gradient(90deg,#d29922,#f85149); transition:width .5s linear; }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="../assets/logo.png" alt="logo" onerror="this.style.display='none'" />
+  <h1>💻 Consulta BBOG</h1>
+  <span id="statusBadge" class="badge">sesión: -</span>
+  <span id="tokenBadge" class="badge">token: -</span>
+  <span id="userBadge" class="badge" style="display:none"></span>
+  <span id="licBadge" class="badge warn">licencia: -</span>
+  <span class="badge" style="margin-left:auto">auditoría · datos sembrados</span>
+</header>
+
+<div id="devBanner" title="¡Contáctanos ahora por WhatsApp!">
+  <span class="fire">🔥</span>
+  <span class="pill">DESARROLLO BAVILLA</span>
+  <span class="txt">¿Necesitas un bot, automatización o app a tu medida? Lo hacemos rápido y profesional ⚡</span>
+  <span class="cta"><span class="wa">💬</span> WhatsApp +57 323 7115579</span>
+</div>
+
+<div class="toolbar">
+  <label class="switch" title="Sin sesión: nombre, cuenta, tarjetas, contacto y consentimiento vía GraphQL. Rápido y sin login.">
+    <input type="checkbox" id="chkSaldo" />
+    <span class="tick"></span>
+    <span class="switch-label">Incluir saldo</span>
+  </label>
+  <span id="modoBadge" class="badge ok" title="Modo actual de consulta">modo: rápido (sin sesión)</span>
+  <button id="btnConsultar">Consultar cédulas</button>
+  <button id="btnLogin" class="secondary" title="Solo necesario si quieres saldo o llaves Bre-B">🔑 Iniciar sesión</button>
+  <button id="btnInit" class="secondary mini" title="Reconectar la sesión del portal si ya iniciaste sesión">Reconectar</button>
+  <button id="btnOracle" class="secondary mini" title="Oráculo pre-auth: documentos -> register-basic-data">Oráculo</button>
+  <button id="btnReload" class="secondary mini" title="Recargar el portal">Recargar</button>
+  <button id="btnUnblock" class="mini" title="Reconecta WARP (IP nueva) + recarga el portal para saltar bloqueos temporales">🔓 Desbloquear</button>
+  <button id="btnCSV" class="secondary" disabled title="Exporta lo que ya está en pantalla, incluso a mitad de un lote">⬇ Exportar CSV</button>
+  <button id="btnJSON" class="secondary" disabled title="Exporta los resultados en JSON, incluso a mitad de un lote">⬇ Exportar JSON</button>
+  <span id="batchCount" class="badge" title="Máximo 100 documentos por lote">0 / 100</span>
+  <span id="perfOpts" style="display:none;gap:8px;align-items:center">
+  <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px">Pausa ms<input type="number" id="delayInput" value="0" min="0" step="50" style="width:70px" title="ms entre cédulas (0 = máximo; súbelo si el server bloquea en lotes grandes)" /></label>
+  <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px">Paralelo<input type="number" id="concInput" value="4" min="1" max="12" step="1" style="width:60px" title="cédulas en paralelo (sube para acelerar; baja si el server bloquea)" /></label>
+  </span>
+  <span id="progress" class="summary" style="margin-left:auto"></span>
+</div>
+
+<div id="coolBar">
+  <div class="cool-head"><span id="coolText">⏳ Enfriamiento activo - reanuda en</span><span id="coolClock">00:10</span></div>
+  <div id="coolTrack"><div id="coolFill"></div></div>
+</div>
+
+<main>
+  <div class="left">
+    <div class="hint"><b>Cédulas</b> — una por línea, o separadas por coma o espacio:</div>
+    <textarea id="cedulas" placeholder="1047040167&#10;1192735227&#10;53165259"></textarea>
+    <div class="left-actions">
+      <button id="btnDemo" class="secondary" title="Carga los documentos de prueba de la auditoría">Cargar de ejemplo</button>
+      <button id="btnClear" class="secondary" title="Vaciar la lista">Limpiar</button>
+    </div>
+    <div class="infoCard">
+      <div class="infoTitle">¿Qué se consulta sin sesión?</div>
+      <ul class="infoList">
+        <li>Nombre del titular</li>
+        <li>Número y tipo de cuenta</li>
+        <li>Tarjeta débito (PAN)</li>
+        <li>Email y celular</li>
+        <li>Dirección y ciudad</li>
+        <li>Consentimiento</li>
+      </ul>
+      <div class="infoNote">El <b>saldo</b> y las <b>llaves Bre-B</b> solo aparecen si activas <b>Incluir saldo</b> e inicias sesión.</div>
+    </div>
+    <details class="adv">
+      <summary>Opciones avanzadas</summary>
+      <div class="row"><span class="hint">Token manual (opcional):</span></div>
+      <input type="text" id="tokenInput" placeholder="pegar JWE eyJjdki..." />
+      <button id="btnToken" class="secondary">Usar token</button>
+    </details>
+  </div>
+  <div class="right">
+    <div class="filters">
+      <label>Banco<select id="fBanco"><option value="">Todos</option></select></label>
+      <label>Estado<select id="fEstado"><option value="">Todos</option></select></label>
+      <label>Tipo cta<select id="fTipo"><option value="">Todos</option></select></label>
+      <label>Saldo ≥<input type="number" id="fSaldoMin" placeholder="0" /></label>
+      <label>Saldo ≤<input type="number" id="fSaldoMax" placeholder="∞" /></label>
+      <label>&nbsp;<select id="fLlave"><option value="">Todas</option><option value="con">Con llave</option><option value="sin">Sin llave</option></select></label>
+      <label>&nbsp;<select id="fCuenta"><option value="">Todas</option><option value="con">Con cuenta</option><option value="sin">Sin cuenta</option></select></label>
+      <button id="btnClearFilters" class="secondary" style="align-self:flex-end">Limpiar</button>
+    </div>
+    <div id="saldoHint">🔑 <b>Incluir saldo</b> está activo: se usará la sesión del portal. Si aún no iniciaste sesión, pulsa <b>Iniciar sesión</b>.</div>
+    <div id="summary" class="summary" style="display:none"></div>
+    <div class="reswrap">
+      <div class="theader">
+        <span class="tname">Resultados</span>
+        <div class="chips" id="resChips"></div>
+      </div>
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th data-sort="idx">#</th>
+            <th data-sort="cedula">Documento</th>
+            <th data-sort="nombre">Titular</th>
+            <th data-sort="cuenta">Producto / Cuenta</th>
+            <th data-sort="banco">Banco</th>
+            <th data-sort="estado">Estado</th>
+            <th data-sort="saldo">Saldo</th>
+            <th>Contacto</th>
+            <th>Llaves</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- GATE DE LICENCIA -->
+<div id="licGate">
+  <div class="card">
+    <img src="../assets/logo.png" alt="logo" />
+    <h2>Activación de licencia</h2>
+    <p class="sub">Consulta BBOG · desarrollo Bavilla. La licencia está vinculada a este equipo.</p>
+    <span class="lbl2">ID de este equipo (HWID) - envíalo al desarrollador:</span>
+    <div class="hwid-box" id="licHwid">-</div>
+    <button class="secondary" onclick="copiarHwid()" style="width:100%;margin-bottom:16px">📋 Copiar HWID</button>
+    <span class="lbl2">Pega aquí tu licencia:</span>
+    <textarea id="licInput" placeholder="BVLIC.eyJod2lk..."></textarea>
+    <button id="btnActivar" style="width:100%">Activar licencia</button>
+    <div id="licMsg" class="msg"></div>
+    <p class="hint" style="text-align:center;margin-top:14px">¿Necesitas una licencia? WhatsApp <b>+57 323 7115579</b></p>
+  </div>
+</div>
+
+<div id="detail">
+  <div class="dh"><h2 id="dTitle">Detalle</h2><button class="xbtn" id="dClose">✕</button></div>
+  <div class="db" id="dBody"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let lastResults = [];   // resultados completos
+let filtered = [];      // tras filtros
+let sortKey = 'idx', sortDir = 1;
+let selectedIdx = -1;
+
+// Lotes y enfriamiento
+const MAX_LOTE = 100;
+const COOLDOWN_TOTAL_MS = 10 * 1000;
+let running = false;
+let cooldownUntil = 0;
+
+function setBadge(el, text, cls) { el.textContent = text; el.className = 'badge ' + (cls || ''); }
+
+async function refrescarStatus() {
+  try {
+    const s = await window.BBAPI.status();
+    setBadge($('statusBadge'), 'sesión: ' + (s.ready ? 'lista' : 'no lista'), s.ready ? 'ok' : 'warn');
+    setBadge($('tokenBadge'), 'token: ' + (s.hasToken ? 'ok' : '-'), s.hasToken ? 'ok' : '');
+    if (s.user) { $('userBadge').style.display=''; $('userBadge').textContent = '👤 ' + s.user; setBadge($('userBadge'), '👤 ' + s.user, 'ok'); }
+  } catch (e) {}
+}
+
+$('btnInit').onclick = async () => {
+  setBadge($('statusBadge'), 'conectando...', 'warn');
+  const r = await window.BBAPI.init();
+  await refrescarStatus();
+  if (!r.ok) alert('No se pudo inicializar: ' + (r.error || 'SPA no cargada. Abre el portal e inicia sesión.'));
+};
+$('btnLogin').onclick = () => { window.BBAPI.showBank(); setTimeout(()=>{ setBadge($('modoBadge'), 'modo: iniciar sesión', 'warn'); }, 200); };
+$('btnDemo').onclick = () => {
+  $('cedulas').value = ['1047040167','1192735227','53165259','1121854775','10305909','1152445668'].join('\n');
+  $('cedulas').dispatchEvent(new Event('input'));
+  updateBatchCount();
+};
+$('btnClear').onclick = () => { $('cedulas').value = ''; updateBatchCount(); $('cedulas').focus(); };
+$('chkSaldo').addEventListener('change', async () => {
+  const on = $('chkSaldo').checked;
+  setBadge($('modoBadge'), on ? 'modo: con sesión (saldo)' : 'modo: rápido (sin sesión)', on ? 'warn' : 'ok');
+  $('saldoHint').style.display = on ? 'block' : 'none';
+  if ($('perfOpts')) $('perfOpts').style.display = on ? 'flex' : 'none';
+  if (!on) return;
+  // Al activar saldo: si no hay sesión, abrir el login automáticamente.
+  try {
+    const st = await window.BBAPI.status();
+    const hasSession = st && (st.ready || (st.user && st.user.documento));
+    if (!hasSession) {
+      showToast('Iniciando sesión: se abrirá el portal. Inicia sesión y vuelve aquí.');
+      const r = await window.BBAPI.showBank();
+      if (r && r.ok === false) showToast('No se pudo abrir el portal: ' + (r.error || 'desconocido'));
+    } else {
+      showToast('Sesión activa: el saldo se incluirá en la próxima consulta.');
+    }
+  } catch (e) { showToast('Aviso: ' + (e && e.message)); }
+  refrescarStatus();
+});
+$('btnOracle').onclick = () => window.BBAPI.openOracle();
+$('btnReload').onclick = async () => { await window.BBAPI.reloadBank(); setTimeout(refrescarStatus, 3000); };
+$('btnToken').onclick = async () => { await window.BBAPI.setToken($('tokenInput').value.trim()); await window.BBAPI.init(); await refrescarStatus(); };
+
+// ---- Banner desarrollador -> WhatsApp ----
+$('devBanner').onclick = () => {
+  const url = 'https://wa.me/573237115579?text=' + encodeURIComponent('Hola Bavilla 👋🔥 Vi su herramienta y me interesa que me desarrollen un proyecto: bot, automatización o app personalizada. ¿Me puede dar más información?');
+  try { window.open(url, '_blank'); } catch(e) { location.href = url; }
+};
+
+// ---- Botón Desbloquear (WAF temporal + antifraude) ----
+$('btnUnblock').onclick = async () => {
+  if ($('btnUnblock').disabled) return;
+  $('btnUnblock').disabled = true; const orig = $('btnUnblock').textContent;
+  $('btnUnblock').textContent = '⏳ desbloqueando...';
+  try {
+    const r = await window.BBAPI.unblock();
+    await refrescarStatus();
+    if (r && r.log) console.log('[unblock]\n' + r.log);
+    $('progress').textContent = 'desbloqueo: ' + (r && r.ready ? 'portal listo' : 'revisa el portal / reintenta en 1-2 min');
+  } catch (e) { $('progress').textContent = 'desbloqueo error: ' + e.message; }
+  finally { $('btnUnblock').disabled = false; $('btnUnblock').textContent = orig; }
+};
+
+// ---- Gate de licencia ----
+async function refrescarLicencia() {
+  try {
+    const s = await window.BBAPI.licStatus();
+    const rest = s.restanteMs;
+    let rt = '';
+    if (rest != null) { const d = Math.floor(rest/86400000), h = Math.floor((rest%86400000)/3600000); rt = ' · '+d+'d '+h+'h'; }
+    if (s.activa) { setBadge($('licBadge'), 'licencia: activa' + rt, 'ok'); $('licGate').classList.remove('show'); }
+    else { setBadge($('licBadge'), 'licencia: ' + (s.motivo||'no'), 'err'); mostrarGate(s); }
+  } catch (e) {}
+}
+async function mostrarGate(s) {
+  const g = $('licGate'); g.classList.add('show');
+  try { $('licHwid').textContent = await window.BBAPI.licHwid(); } catch(e) {}
+  const m = $('licMsg');
+  if (s && s.motivo && s.motivo !== 'sin_licencia') { m.className='msg err'; m.textContent = 'Estado: ' + s.motivo + '. Solicita una licencia válida para este equipo.'; }
+}
+window.copiarHwid = () => { const t = $('licHwid').textContent; navigator.clipboard.writeText(t); const m=$('licMsg'); m.className='msg ok'; m.textContent='HWID copiado al portapapeles ✓'; };
+$('btnActivar').onclick = async () => {
+  const txt = $('licInput').value.trim(); const m = $('licMsg');
+  if (!txt) { m.className='msg err'; m.textContent='Pega la licencia primero.'; return; }
+  const r = await window.BBAPI.licActivate(txt);
+  if (r && r.ok) { m.className='msg ok'; m.textContent='Licencia activada ✓'; await refrescarLicencia(); }
+  else { m.className='msg err'; m.textContent='No válida: ' + (r && r.motivo || 'error'); }
+};
+
+function parseCedulas(txt) { return txt.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean); }
+function saldoNum(r){ if(!r.saldo) return null; const v = r.saldo.Avail!=null?r.saldo.Avail:(r.saldo.Current!=null?r.saldo.Current:null); return v==null?null:Number(v); }
+function fmtSaldo(s){ if(!s) return '-'; const v=s.Avail!=null?s.Avail:(s.Current!=null?s.Current:null); if(v==null) return '-'; return '$ ' + Number(v).toLocaleString('es-CO',{minimumFractionDigits:2}); }
+
+function fmtClock(ms){ const s=Math.max(0,Math.ceil(ms/1000)); const m=Math.floor(s/60), ss=s%60; return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'); }
+function updateBatchCount(){
+  const n = parseCedulas($('cedulas').value).length;
+  const el = $('batchCount');
+  el.textContent = n + ' / ' + MAX_LOTE;
+  el.className = 'badge ' + (n > MAX_LOTE ? 'err' : (n ? 'ok' : ''));
+}
+function updateExportButtons(){ const has = lastResults.length > 0; $('btnCSV').disabled = !has; $('btnJSON').disabled = !has; }
+function renderCooldown(){
+  const rem = cooldownUntil - Date.now();
+  if (rem > 0) {
+    $('coolBar').classList.add('show');
+    $('coolClock').textContent = fmtClock(rem);
+    $('coolFill').style.width = Math.min(100, Math.max(0, (1 - rem / COOLDOWN_TOTAL_MS) * 100)).toFixed(1) + '%';
+    if (!running) $('btnConsultar').disabled = true;
+  } else {
+    $('coolBar').classList.remove('show');
+    if (!running) $('btnConsultar').disabled = false;
+  }
+}
+async function refrescarCooldown(){
+  try { const s = await window.BBAPI.cooldownStatus(); cooldownUntil = (s && s.until) || 0; } catch(e){}
+  renderCooldown();
+}
+
+$('cedulas').addEventListener('input', updateBatchCount);
+
+$('btnConsultar').onclick = async () => {
+  const cedulas = parseCedulas($('cedulas').value);
+  if (!cedulas.length) { alert('Escribe al menos una cédula.'); return; }
+  if (cedulas.length > MAX_LOTE) { alert('Máximo ' + MAX_LOTE + ' documentos por lote. Tienes ' + cedulas.length + '.'); return; }
+  const quiereSaldo = $('chkSaldo').checked;
+  await refrescarCooldown();
+  if (cooldownUntil > Date.now()) { alert('Enfriamiento activo. Podrás consultar en ' + fmtClock(cooldownUntil - Date.now()) + '.'); return; }
+
+  running = true;
+  $('btnConsultar').disabled = true;
+  $('tbody').innerHTML=''; lastResults=[]; filtered=[]; closeDetail();
+  updateExportButtons();
+  const total=cedulas.length; const t0=Date.now();
+  $('progress').textContent = '0 / ' + total;
+
+  // ---- MODO SIN SESIÓN: GraphQL directo por cédula (rápido, sin login) ----
+  if (!quiereSaldo) {
+    $('progress').textContent = 'consultando sin sesión · 0 / ' + total;
+    for (let i = 0; i < cedulas.length; i++) {
+      const c = cedulas[i];
+      let r;
+      try {
+        const na = await window.BBAPI.consultaNoAuth(c);
+        if (na && na.ok) {
+          r = {
+            cedula: c, nombre: na.nombre || null, tipoId: na.tipoId || null,
+            cuenta: na.cuenta || null, tipoCuenta: na.tipoCuenta || null,
+            estadoCuenta: na.estadoCuenta || null, estadoCuentaTexto: na.estadoCuentaTexto || null,
+            moneda: na.moneda || null, producto: na.producto || null,
+            cuentas: na.cuentas || [], cuentasDetalle: na.cuentasDetalle || [],
+            tarjetas: na.tarjetas || [], tieneTarjeta: na.tieneTarjeta,
+            consent: na.consent || null, email: na.email || null,
+            celular: na.celular || null, telefono: na.telefono || null,
+            direccion: na.direccion || null, ciudad: na.ciudad || null, saldo: null,
+            fuente: 'graphql-noauth', parcial: true, status: 200,
+            nota: 'Sin sesión: saldo no incluido'
+          };
+        } else {
+          r = { cedula: c, error: (na && na.error) || 'no resuelto', status: (na && na.status) || 0 };
+        }
+      } catch (e) { r = { cedula: c, error: e.message }; }
+      r._idx = i + 1;
+      lastResults.push(r); filtered.push(r); appendRow(r);
+      const pct = Math.round((i + 1) / total * 100);
+      $('progress').textContent = 'sin sesión · ' + (i + 1) + ' / ' + total + ' (' + pct + '%) · ' + ((Date.now()-t0)/1000).toFixed(1) + 's';
+      updateExportButtons(); renderSummary();
+    }
+    rebuildFilterOptions();
+    running = false; $('btnConsultar').disabled = false; updateExportButtons();
+    $('progress').textContent = 'listo (sin sesión) · ' + lastResults.length + ' consultadas · ' + ((Date.now()-t0)/1000).toFixed(1) + 's · exportación disponible';
+    return;
+  }
+
+  // ---- MODO CON SESIÓN (incluye saldo) ----
+  const off = window.BBAPI.onLoteProgress((d)=>{
+    const r = {...d.result, _idx:d.index};
+    lastResults.push(r); filtered.push(r); appendRow(r);
+    const pct = Math.round(d.index/d.total*100);
+    const seg = ((d.elapsed/1000)).toFixed(1);
+    $('progress').textContent = 'con sesión · ' + d.index + ' / ' + d.total + ' (' + pct + '%) · ' + seg + 's';
+    updateExportButtons(); renderSummary();
+  });
+  const offPhase = window.BBAPI.onLotePhase ? window.BBAPI.onLotePhase((d)=>{
+    if (d && d.text) $('progress').textContent = d.text;
+  }) : ()=>{};
+  let results=[];
+  try {
+    const resp = await window.BBAPI.consultaLote(cedulas, { delay: Number($('delayInput').value) || 0, concurrency: Number($('concInput').value) || 4 });
+    if (Array.isArray(resp)) { results = resp; }
+    else if (resp && resp.ok) { results = resp.results || []; }
+    else {
+      const code = resp && resp.code;
+      if (code === 'ENFRIAMIENTO') { $('progress').textContent = 'enfriamiento activo: ' + fmtClock(resp.remainingMs || 0); }
+      else $('progress').textContent = 'error: ' + ((resp && resp.error) || 'desconocido');
+      off(); running = false; $('btnConsultar').disabled = false; updateExportButtons();
+      await refrescarCooldown();
+      return;
+    }
+  } catch (e) { $('progress').textContent='error: '+e.message; }
+  finally { off(); offPhase(); }
+  if(results && results.length===total){
+    lastResults = results.map((r,i)=>({...r,_idx:i+1}));
+    rebuildFilterOptions(); applyFilters();
+  } else { rebuildFilterOptions(); }
+  running = false; $('btnConsultar').disabled = false; updateExportButtons();
+  const seg=((Date.now()-t0)/1000).toFixed(1);
+  $('progress').textContent = 'lote terminado · '+lastResults.length+' procesadas · '+seg+'s · exportación disponible';
+  await refrescarCooldown();
+  await refrescarStatus();
+};
+
+function buildCSV(data){
+  const head = ['cedula','nombre','tipo_persona','tipo_id','email','celular','direccion','ciudad','telefono_ult4','es_cliente','tiene_productos','cuenta','tipo_cuenta','banco','banco_id','estado','directorio','preferida','consent','vigencia','vigencia_consent','saldo_avail','saldo_current','saldo_laststmt','llaves','keys_detalle','tarjetas','fuente','parcial','error','productos','saldos_detalle'];
+  const lines=[head.join(',')];
+  for(const r of data){
+    const s=r.saldo||{};
+    const ps = propList(r);
+    const saldosFlat = r.saldos && r.saldos.length ? r.saldos : (r.saldo ? [{cuenta:r.saldoCuenta||r.cuenta, tipo:r.saldoTipo||r.tipoCuenta, saldo:r.saldo}] : []);
+    const row=[r.cedula||'',r.nombre||'',r.personType||'',r.tipoId||'',r.email||'',r.celular||'',r.direccion||'',r.ciudad||'',r.tel4||'',r.isCustomer==null?'':r.isCustomer,r.hasProducts==null?'':r.hasProducts,r.cuenta||'',r.tipoCuenta||'',r.banco||'',r.bancoId||'',r.estado||'',r.statusDirectory||'',r.preferredIndicator||'',r.consent==null?'':r.consent,r.effDt||'',r.effDtConsent||'',s.Avail||'',s.Current||'',s.LastStmBal||'',(r.llaves||[]).join('|'),(r.keysDetalle||[]).map(k=>k.tipo+':'+k.id).join('|'),(r.tarjetas||[]).map(t=>(t.numero||'')+':'+(t.estado||'')).join('|'),r.fuente||'',r.parcial?'si':'',r.error||'',ps.map(p=>p.cuenta+':'+p.tipo).join('|'),saldosFlat.map(x=>x.cuenta+':'+x.tipo+':'+((x.saldo&&(x.saldo.Avail!=null?x.saldo.Avail:x.saldo.Current))!=null?Number(x.saldo.Avail!=null?x.saldo.Avail:x.saldo.Current).toFixed(2):'')).join('|')];
+    lines.push(row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','));
+  }
+  return '\uFEFF'+lines.join('\r\n');
+}
+
+async function exportar(formato){
+  const data = filtered.length ? filtered : lastResults;
+  if (!data || !data.length) { alert('Todavía no hay resultados. Consulta al menos 1 registro y vuelve a intentar.'); return; }
+  const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+  let content, name, filters;
+  if (formato === 'json') {
+    content = JSON.stringify({ exportedAt: new Date().toISOString(), total: data.length, registros: data }, null, 2);
+    name = 'consulta_bbog_' + ts + '.json';
+    filters = [{ name: 'JSON', extensions: ['json'] }];
+  } else {
+    content = buildCSV(data);
+    name = 'consulta_bbog_' + ts + '.csv';
+    filters = [{ name: 'CSV', extensions: ['csv'] }];
+  }
+  $('progress').textContent = 'guardando exportación...';
+  let r = null;
+  try {
+    r = await window.BBAPI.exportFile({ content, defaultName: name, filters });
+  } catch(e) { r = { ok:false, error: e && e.message }; }
+
+  // Si el diálogo o la escritura fallaron (permisos / entorno portable),
+  // segundo intento: guardar DIRECTO en Documents/Downloads sin diálogo.
+  if (!r || (!r.ok && !r.canceled)) {
+    try { r = await window.BBAPI.exportFile({ content, defaultName: name, filters, direct: true }); }
+    catch(e) { r = { ok:false, error: e && e.message }; }
+  }
+
+  if (r && r.ok) {
+    $('progress').textContent = '✔ exportado: ' + r.path;
+    showToast('Archivo guardado en: ' + r.path);
+  } else if (r && r.canceled) {
+    $('progress').textContent = 'exportación cancelada';
+  } else {
+    // Último respaldo: descarga del navegador.
+    try {
+      const blob = new Blob([content], {type: formato==='json'?'application/json':'text/csv;charset=utf-8'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+      $('progress').textContent='exportado (descarga del navegador)';
+      showToast('Descargado como ' + name);
+    } catch(e2) {
+      alert('No se pudo exportar: ' + ((r && r.error) || (e2 && e2.message) || 'error desconocido'));
+      $('progress').textContent='';
+    }
+  }
+}
+$('btnCSV').onclick = () => exportar('csv');
+$('btnJSON').onclick = () => exportar('json');
+
+function showToast(msg){
+  let el = document.getElementById('toast');
+  if(!el){ el=document.createElement('div'); el.id='toast'; el.className='toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove('show'), 4500);
+}
+
+function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function initials(n){ const a=String(n||'').trim().split(/\s+/).filter(Boolean); if(!a.length) return '?'; return (a[0][0]+(a.length>1?a[a.length-1][0]:'')).toUpperCase(); }
+
+function propList(r){
+  // Lista unificada de productos/cuentas con su saldo (multi-producto).
+  if (Array.isArray(r.saldos) && r.saldos.length) {
+    return r.saldos.map(function(x){ return { cuenta:x.cuenta, tipo:x.tipo, saldo:x.saldo, status:x.status }; });
+  }
+  const det = Array.isArray(r.cuentasDetalle) ? r.cuentasDetalle : [];
+  if (det.length) {
+    return det.map(function(c){ return { cuenta:c.numero, tipo:c.tipo, saldo: (r.saldoCuenta && String(r.saldoCuenta)===String(c.numero) && r.saldo) ? r.saldo : null, status:c.estado }; });
+  }
+  if (r.cuenta) return [{ cuenta:r.cuenta, tipo:r.tipoCuenta, saldo:(r.saldo||null), status:r.estado }];
+  return [];
+}
+
+function saldoVal(s){ if(!s) return null; const v = s.Avail!=null?s.Avail:(s.Current!=null?s.Current:null); return v==null?null:Number(v); }
+function fmtMoney(v){ return '$ ' + Number(v).toLocaleString('es-CO',{minimumFractionDigits:2}); }
+
+function rowHTML(r){
+  const esNoAuth = r.fuente==='graphql-noauth';
+  const props = propList(r);
+  const nProps = props.length;
+  // --- Saldo cell ---
+  let saldoTxt;
+  if (r.error) saldoTxt = '<span class="dim-dash">—</span>';
+  else if (r.saldo != null) {
+    const v = saldoVal(r.saldo);
+    saldoTxt = '<div class="saldoCell"><div class="big">' + fmtMoney(v==null?0:v) + '</div>'
+      + (r.saldo.CurCode ? '<div class="sub">' + esc(r.saldo.CurCode) + '</div>' : '')
+      + (nProps>1 ? '<div class="sub">' + nProps + ' productos</div>' : (r.saldoCuenta ? '<div class="sub">cta ••' + String(r.saldoCuenta).slice(-4) + '</div>' : ''))
+      + '</div>';
+  } else if (r.saldos && r.saldos.length) {
+    saldoTxt = '<div class="saldoCell"><div class="big">' + fmtMoney(saldoVal(r.saldos[0].saldo)||0) + '</div><div class="sub">' + nProps + ' productos</div></div>';
+  } else {
+    saldoTxt = '<span class="need-sesion" title="El saldo requiere iniciar sesión">\uD83D\uDD12 sesión</span>';
+  }
+  const badge = esNoAuth ? ' <span class="tag-noauth" title="Leído por GraphQL sin autenticación (sin sesión)">sin-auth</span>' : '';
+
+  // --- Producto / Cuenta cell ---
+  let prod;
+  if (props.length) {
+    const p0 = props[0];
+    prod = '<div class="acct">' + esc(p0.cuenta||'') + '</div><div style="margin-top:3px"><span class="typ">' + esc((p0.tipo||'').toUpperCase()) + '</span>'
+      + (nProps>1 ? ' <span class="morep">+' + (nProps-1) + ' más</span>' : '') + '</div>';
+  } else prod = '<span class="dim-dash">—</span>';
+
+  // --- Banco ---
+  const banco = r.banco ? '<span class="bankchip">' + esc(r.banco) + '</span>' : (r.error ? '' : '<span class="dim-dash">—</span>');
+
+  // --- Estado ---
+  const st = r.estado ? '<span class="est">' + esc(r.estado) + '</span>' : (r.error ? '' : '<span class="est mut">—</span>');
+
+  // --- Contacto ---
+  const contacto = (r.email||r.tel4||r.celular||(r.tarjetas&&r.tarjetas.length)) ? (
+      (r.email ? '<div style="font-size:11px">\u2709 ' + esc(r.email) + '</div>' : '')
+    + ((r.celular||r.tel4) ? '<div style="font-size:11px;color:var(--dim)">\u260E ' + esc(r.celular||('...'+r.tel4)) + '</div>' : '')
+    + ((r.tarjetas&&r.tarjetas.length) ? '<div style="font-size:10px;color:var(--dim)">\uD83D\uDCB3 ' + r.tarjetas.map(function(t){return esc(t.numero);}).join(', ') + '</div>' : '')
+  ) : '<span class="dim-dash">—</span>';
+
+  // --- Llaves ---
+  const llaves = (r.llaves||[]).length ? esc((r.llaves||[]).join(', '))
+    : (esNoAuth && !r.error ? '<span class="dim-dash" title="Las llaves Bre-B requieren sesión">—</span>' : '<span class="dim-dash">—</span>');
+
+  return ''
+    + '<td><span class="idxnum">' + (r._idx||'') + '</span></td>'
+    + '<td><div class="acct">' + esc(r.cedula||'') + '</div>' + badge + '</td>'
+    + '<td><div class="cel"><div class="avatar">' + esc(initials(r.nombre)) + '</div><div class="nm"><span class="n1">' + (r.nombre ? esc(r.nombre) : '<span class="err-cell">-</span>') + '</span>'
+      + (r.tipoId ? '<span class="n2">' + esc(r.tipoId) + '</span>' : '') + '</div></div></td>'
+    + '<td>' + prod + '</td>'
+    + '<td>' + banco + '</td>'
+    + '<td>' + st + '</td>'
+    + '<td class="saldo">' + saldoTxt + '</td>'
+    + '<td class="keys">' + contacto + '</td>'
+    + '<td class="keys">' + llaves + (r.error ? '<span class="err-cell"> [' + (r.status||'') + '] ' + esc(r.error) + '</span>' : '') + '</td>';
+}
+
+function appendRow(r){
+  const tb=$('tbody');
+  const tr=document.createElement('tr'); tr.className='row';
+  tr.innerHTML=rowHTML(r);
+  tr.onclick=()=>{ selectedIdx=r._idx; renderTable(); openDetail(r); };
+  tb.appendChild(tr);
+}
+
+function renderSummary(){
+  const el = $('resChips'); if (!el) return;
+  if (!lastResults.length) { el.innerHTML=''; return; }
+  const ok = filtered.filter(function(r){return !r.error;}).length;
+  const errs = filtered.filter(function(r){return r.error;}).length;
+  const conSaldo = filtered.filter(function(r){return r.saldo!=null;}).length;
+  const totalSaldo = filtered.reduce(function(acc,r){ var v=saldoNum(r); return acc + (v==null?0:v); }, 0);
+  const multi = filtered.filter(function(r){ return propList(r).length>1; }).length;
+  let h = '';
+  h += '<span class="chipstat">Mostrando <b>' + filtered.length + '</b>/' + lastResults.length + '</span>';
+  if (ok) h += '<span class="chipstat ok">' + ok + ' con datos</span>';
+  if (errs) h += '<span class="chipstat bad">' + errs + ' error</span>';
+  if (conSaldo) h += '<span class="chipstat ok">' + conSaldo + ' con saldo</span>';
+  if (multi) h += '<span class="chipstat warn">' + multi + ' multi-producto</span>';
+  if (conSaldo) h += '<span class="chipstat">Σ saldo consultado <b>' + fmtMoney(totalSaldo) + '</b></span>';
+  el.innerHTML = h;
+}
+
+function unique(arr){ return [...new Set(arr.filter(v=>v!=null&&v!==''))].sort(); }
+function rebuildFilterOptions(){
+  for(const [id,key] of [['fBanco','banco'],['fEstado','estado'],['fTipo','tipoCuenta']]){
+    const sel=$(id); const cur=sel.value;
+    const vals=unique(lastResults.filter(r=>!r.error).map(r=>r[key]));
+    sel.innerHTML='<option value="">Todos</option>'+vals.map(v=>`<option value="${v}">${v}</option>`).join('');
+    if(vals.includes(cur)) sel.value=cur;
+  }
+}
+
+function applyFilters(){
+  const fb=$('fBanco').value, fe=$('fEstado').value, ft=$('fTipo').value;
+  const smin=$('fSaldoMin').value!==''?Number($('fSaldoMin').value):null;
+  const smax=$('fSaldoMax').value!==''?Number($('fSaldoMax').value):null;
+  const fl=$('fLlave').value, fc=$('fCuenta').value;
+  filtered = lastResults.filter(r=>{
+    if(fb && r.banco!==fb) return false;
+    if(fe && r.estado!==fe) return false;
+    if(ft && r.tipoCuenta!==ft) return false;
+    if(fl==='con' && !(r.llaves&&r.llaves.length)) return false;
+    if(fl==='sin' && (r.llaves&&r.llaves.length)) return false;
+    if(fc==='con' && !r.cuenta) return false;
+    if(fc==='sin' && r.cuenta) return false;
+    const s=saldoNum(r);
+    if(smin!=null && (s==null||s<smin)) return false;
+    if(smax!=null && (s==null||s>smax)) return false;
+    return true;
+  });
+  // orden
+  filtered.sort((a,b)=>{
+    let va,vb;
+    if(sortKey==='idx'){va=a._idx;vb=b._idx;}
+    else if(sortKey==='saldo'){va=saldoNum(a)??-1;vb=saldoNum(b)??-1;}
+    else {va=(a[sortKey]||'').toString().toLowerCase();vb=(b[sortKey]||'').toString().toLowerCase();}
+    if(va<vb) return -1*sortDir; if(va>vb) return 1*sortDir; return 0;
+  });
+  renderTable();
+}
+
+function renderTable(){
+  const tb=$('tbody'); tb.innerHTML='';
+  filtered.forEach((r,i)=>{
+    const tr=document.createElement('tr'); tr.className='row'+(r._idx===selectedIdx?' sel':'');
+    tr.innerHTML=rowHTML(r);
+    tr.onclick=()=>{ selectedIdx=r._idx; renderTable(); openDetail(r); };
+    tb.appendChild(tr);
+  });
+  renderSummary();
+  updateExportButtons();
+}
+
+document.querySelectorAll('th[data-sort]').forEach(th=>{
+  th.onclick=()=>{ const k=th.getAttribute('data-sort'); if(sortKey===k) sortDir*=-1; else {sortKey=k;sortDir=1;} applyFilters(); };
+});
+['fBanco','fEstado','fTipo','fLlave','fCuenta','fSaldoMin','fSaldoMax'].forEach(id=>{
+  $(id).addEventListener('input', applyFilters);
+});
+$('btnClearFilters').onclick=()=>{ ['fBanco','fEstado','fTipo','fLlave','fCuenta'].forEach(id=>$(id).value=''); $('fSaldoMin').value=''; $('fSaldoMax').value=''; applyFilters(); };
+
+function fmtDireccion(raw){
+  if(!raw) return '';
+  const p=String(raw).split(';');
+  const tipoVia={CL:'Calle',CR:'Carrera',AC:'Avenida Calle',AK:'Avenida Carrera',AV:'Avenida',DG:'Diagonal',TV:'Transversal',CT:'Circular'};
+  let out=[];
+  if(p[0]) out.push((tipoVia[p[0]]||p[0])+(p[1]?' '+p[1]:''));
+  if(p[2]) out.push((tipoVia[p[2]]||p[2])+(p[3]?' #'+p[3]:''));
+  if(p[4]) out.push(p[4]);
+  return out.join(' ') || String(raw).replace(/;+/g,' ').trim();
+}
+function fmtTel(c){ if(!c) return ''; const s=String(c).replace(/\D/g,''); return s.length===10 ? s.slice(0,3)+' '+s.slice(3,6)+' '+s.slice(6) : c; }
+function fmtDoc(tipo,n){ const map={C:'Cédula de ciudadanía',N:'NIT',E:'Cédula de extranjería',P:'Pasaporte',T:'Tarjeta de identidad'}; return (map[tipo]||tipo||'') + (n?' · '+n:''); }
+
+function openDetail(r){
+  $('dTitle').textContent = r.nombre || ('Cédula ' + r.cedula);
+  const body=$('dBody'); let html='';
+  const noAuth = r.fuente==='graphql-noauth';
+
+  // --- Identificación ---
+  html+=`<div class="grp"><h3>Identificación</h3><div class="kv">`;
+  html+=`<span class="k">Nombre completo</span><span class="v strong">${r.nombre||'-'}</span>`;
+  html+=`<span class="k">Identificación</span><span class="v">${fmtDoc(r.tipoId,r.cedula)}</span>`;
+  if(r.personType) html+=`<span class="k">Tipo persona</span><span class="v">${r.personType}</span>`;
+  html+='</div></div>';
+
+  // --- Contacto (COMPLETO) ---
+  html+=`<div class="grp"><h3>Contacto</h3><div class="kv">`;
+  html+=`<span class="k">Email</span><span class="v">${r.email||'-'}</span>`;
+  html+=`<span class="k">Celular</span><span class="v">${r.celular?fmtTel(r.celular):'-'}</span>`;
+  if(r.telefono && r.telefono!==r.celular) html+=`<span class="k">Teléfono</span><span class="v">${fmtTel(r.telefono)}</span>`;
+  html+=`<span class="k">Dirección</span><span class="v">${r.direccion?fmtDireccion(r.direccion):'-'}</span>`;
+  html+=`<span class="k">Ciudad</span><span class="v">${r.ciudad||'-'}</span>`;
+  html+='</div></div>';
+
+  // --- Productos / Cuentas (lista multi-producto con saldo detallado) ---
+  const props = propList(r);
+  html+='<div class="grp"><h3>Productos / Cuentas</h3>';
+  if (props.length) {
+    html += '<div class="plist">';
+    for (const p of props) {
+      const b = p.saldo || null;
+      const cells = b ? [['Disponible',b.Avail],['Actual',b.Current],['Último extracto',b.LastStmBal],['Efectivo disp.',b.CashAvail],['Pend. autorizar',b.PendAuthAmt],['Límite efectivo',b.CashLimit]].filter(function(x){return x[1]!=null;}) : [];
+      html += '<div class="pcard">'
+        + '<div class="phead"><span class="pacct">' + esc(p.cuenta||'-') + '</span><span class="typ">' + esc(String(p.tipo||'').toUpperCase()) + '</span>'
+        + (p.status ? '<span class="pst">' + esc(p.status) + '</span>' : '') + '</div>';
+      if (cells.length) {
+        html += '<div class="bal">' + cells.map(function(x){ return '<div class="b"><div class="lbl">' + x[0] + '</div><div class="amt">$ ' + Number(x[1]).toLocaleString('es-CO',{minimumFractionDigits:2}) + '</div></div>'; }).join('') + '</div>';
+      } else {
+        html += '<div class="pdesc">' + (r.error ? 'No disponible: ' + esc(r.error) : ( (r.fuente==='graphql-noauth') ? '\uD83D\uDD12 Saldo requiere sesión' : 'Sin registro de saldo para esta cuenta/tipo' )) + '</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+  } else {
+    html += '<div class="kv"><span class="k">Cuenta</span><span class="v">' + (r.cuenta||'-') + ' <span class="chip">' + (r.tipoCuenta||'') + '</span></span></div>';
+  }
+  if (r.banco||r.bancoId) html += '<div class="kv" style="margin-top:8px"><span class="k">Banco</span><span class="v">' + (r.banco||'-') + ' (' + (r.bancoId||'-') + ')</span></div>';
+  if (r.consent!=null) html += '<div class="kv"><span class="k">Consentimiento</span><span class="v">' + (r.consent==='1'||r.consent===1?'Sí (autoriza)':r.consent) + '</span></div>';
+  if (r.saldoNota && !r.saldo) html += '<div class="kv"><span class="k">Nota</span><span class="v">' + esc(r.saldoNota) + '</span></div>';
+  html+='</div>';
+
+  // --- Tarjetas ---
+  html+='<div class="grp"><h3>Tarjetas de débito</h3>';
+  if(r.tarjetas && r.tarjetas.length){
+    html+='<div class="cards">'+r.tarjetas.map(c=>{
+      const num=String(c.numero||'');
+      const grp=num.replace(/(.{4})/g,'$1 ').trim();
+      return `<div class="card"><div class="cbrand">${c.marca||c.tipo||'DEB'}</div><div class="cnum">${grp}</div><div class="crow"><span>Vence ${c.expCorta||c.exp||'-'}</span>${c.cvv?'<span>CVV <b>'+c.cvv+'</b></span>':''}</div><div class="cest ${c.estado==='N'?'ok':''}">${c.estadoTexto||c.estado||''}</div></div>`;
+    }).join('')+'</div>';
+  } else {
+    html+='<div class="kv"><span class="k">Tarjetas</span><span class="v">'+(r.tieneTarjeta===false?'Sin tarjetas':'No consultadas')+'</span></div>';
+  }
+  html+='</div>';
+
+  // --- Llaves Bre-B ---
+  if(r.keysDetalle && r.keysDetalle.length){
+    html+='<div class="grp"><h3>Llaves Bre-B</h3><div class="kv">'+r.keysDetalle.map(k=>`<span class="k">${k.tipo||'Llave'}</span><span class="v">${k.id||'-'}</span>`).join('')+'</div></div>';
+  }
+
+  // --- Fuente ---
+  html+='<div class="grp"><h3>Origen del dato</h3><div class="kv">'+
+    '<span class="k">Fuente</span><span class="v">'+(noAuth?'GraphQL sin autenticación (IDOR)':'Sesión del portal')+'</span>'+
+    (r.parcial?'<span class="k">Parcial</span><span class="v">Sí — sin saldo</span>':'')+
+  '</div></div>';
+
+  body.innerHTML=html; $('detail').classList.add('open');
+}
+function closeDetail(){ $('detail').classList.remove('open'); selectedIdx=-1; }
+$('dClose').onclick=closeDetail;
+
+// Aviso si el portal no carga (red/WAF/certificado).
+try {
+  if (window.BBAPI.onBankLoadFailed) {
+    window.BBAPI.onBankLoadFailed((d) => {
+      showToast('El portal no cargó (' + (d.code||'') + ' ' + (d.desc||'') + '). Revisa la conexión o usa Desbloquear.');
+    });
+  }
+} catch (e) {}
+
+refrescarStatus();
+refrescarLicencia();
+updateBatchCount();
+updateExportButtons();
+refrescarCooldown();
+setTimeout(refrescarLicencia, 1500);
+setInterval(refrescarStatus, 8000);
+setInterval(refrescarLicencia, 30000);
+setInterval(renderCooldown, 500);
+</script>
+</body>
+</html>

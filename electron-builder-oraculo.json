@@ -1,0 +1,24 @@
+{
+  "appId": "co.auditoria.consultabbog.oraculo",
+  "productName": "ConsultaBBOG-Oraculo",
+  "extraMetadata": {
+    "main": "src/oraculo-main.js",
+    "name": "consulta-bbog-oraculo",
+    "description": "Oráculo pre-auth BBOG: documentos -> register-unchecked/get-register-basic-data"
+  },
+  "directories": {
+    "output": "dist-oraculo"
+  },
+  "files": [
+    "src/**/*",
+    "assets/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": ["portable"],
+    "icon": "assets/icon.ico"
+  },
+  "portable": {
+    "artifactName": "consulta-oraculo-portable.exe"
+  }
+}

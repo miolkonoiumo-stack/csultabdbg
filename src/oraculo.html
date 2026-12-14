@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Oráculo BBOG — register-basic-data</title>
+<style>
+  :root { --bg:#0b1016; --panel:#141b24; --panel2:#101720; --line:#263241; --txt:#e6edf3; --dim:#8b98a5; --acc:#2f81f7; --ok:#3fb950; --warn:#d29922; --err:#f85149; --purple:#a371f7; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; }
+  body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--txt); font-size:14px; display:flex; flex-direction:column; }
+  header { padding:12px 18px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:700; letter-spacing:.2px; }
+  header .sub { color:var(--dim); font-size:12px; }
+  .badge { font-size:11.5px; padding:3px 9px; border-radius:12px; border:1px solid var(--line); color:var(--dim); }
+  .badge.ok { color:var(--ok); border-color:var(--ok); }
+  .badge.warn { color:var(--warn); border-color:var(--warn); }
+  .badge.err { color:var(--err); border-color:var(--err); }
+  .badge.acc { color:var(--acc); border-color:var(--acc); }
+  .toolbar { padding:10px 18px; background:var(--panel2); border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
+  .field { display:flex; flex-direction:column; gap:4px; }
+  .field label { font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.4px; }
+  input, select, textarea { background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font-size:13px; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--acc); }
+  textarea { width:100%; height:150px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; resize:vertical; }
+  button { background:var(--acc); color:#fff; border:0; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:13px; font-weight:600; }
+  button.secondary { background:#263241; }
+  button:hover { filter:brightness(1.1); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  main { flex:1 1 auto; min-height:0; display:grid; grid-template-columns: 390px 1fr; }
+  .left { border-right:1px solid var(--line); padding:14px; display:flex; flex-direction:column; gap:10px; overflow:auto; }
+  .right { min-width:0; display:flex; flex-direction:column; }
+  .hint { color:var(--dim); font-size:12px; line-height:1.5; }
+  .hint code { color:#9ecbff; }
+  .summary { padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--dim); }
+  .summary b { color:var(--txt); }
+  .tableWrap { overflow:auto; flex:1 1 auto; min-height:0; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; white-space:nowrap; }
+  th { position:sticky; top:0; background:var(--panel); color:var(--dim); font-weight:600; z-index:2; }
+  tr.row { cursor:pointer; }
+  tr.row:hover td { background:#151f2b; }
+  tr.row.sel td { background:#1b2b3d; }
+  td.wrap { white-space:normal; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+  .st-200 { color:var(--ok); font-weight:700; }
+  .st-409 { color:var(--warn); font-weight:700; }
+  .st-err { color:var(--err); font-weight:700; }
+  .muted { color:var(--dim); }
+  #detail { height:250px; border-top:1px solid var(--line); background:var(--panel2); display:flex; flex-direction:column; }
+  #detail .dh { padding:8px 12px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px; }
+  #detail .dh h2 { font-size:13px; margin:0; flex:1; color:var(--purple); }
+  #detail pre { margin:0; padding:10px 12px; overflow:auto; flex:1 1 auto; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; line-height:1.45; color:#d7e3f0; white-space:pre-wrap; word-break:break-word; }
+  .right .toolbar { border-top:1px solid var(--line); border-bottom:0; }
+  .status { font-size:12px; color:var(--dim); min-height:18px; }
+  .status.err { color:var(--err); }
+  .status.ok { color:var(--ok); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+  .dot.ok { background:var(--ok); } .dot.warn { background:var(--warn); } .dot.err { background:var(--err); }
+  @media (max-width:900px){ main { grid-template-columns:1fr; } .left { border-right:0; border-bottom:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Oráculo BBOG + Operador</h1>
+  <span class="sub">documento → datos BBOG · número → operador (Ding)</span>
+  <span class="badge acc">pre-auth · sin token</span>
+  <span class="badge">datos sembrados · auditoría autorizada</span>
+</header>
+
+<main>
+  <section class="left">
+    <div class="field">
+      <label for="docs">Filas: <code>documento número</code> (una por línea)</label>
+      <textarea id="docs" spellcheck="false" placeholder="1065581317 3146959639&#10;72337118 3001234567&#10;9999999999 3100000000"></textarea>
+    </div>
+    <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap">
+      <div class="field">
+        <label for="type">Tipo</label>
+        <select id="type">
+          <option value="CC" selected>CC</option>
+          <option value="NIT">NIT</option>
+          <option value="CE">CE</option>
+          <option value="PA">PA</option>
+          <option value="TI">TI</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="conOp">Operador</label>
+        <label style="flex-direction:row;display:flex;align-items:center;gap:6px;text-transform:none;color:var(--txt);font-size:13px"><input id="conOp" type="checkbox" checked style="width:auto"> consultar</label>
+      </div>
+      <div class="field">
+        <label for="delay">Pausa (ms) · mínimo 3000</label>
+        <input id="delay" type="number" min="3000" step="500" value="3000" style="width:130px" />
+      </div>
+      <button id="btnRun">Consultar oráculo</button>
+      <button id="btnFile" class="secondary">Cargar archivo</button>
+      <input id="file" type="file" accept=".txt,.csv,text/plain,text/csv" style="display:none" />
+    </div>
+    <div class="hint">
+      Cada línea: <code>documento número</code>. Con el documento se consulta el oráculo BBOG;
+      con el número, el operador por Ding. <b>El operador corre en paralelo y no consume cupo</b>:
+      CloudFront limita el oráculo a 19 peticiones por minuto (la pausa mínima de 3000 ms lo respeta).
+      Si aparece un 403, la app <b>espera 65 s y reanuda sola</b>.
+    </div>
+    <div class="status" id="status"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button id="btnClear" class="secondary">Limpiar</button>
+      <button id="btnJSON" class="secondary" disabled>Exportar JSON</button>
+      <button id="btnCSV" class="secondary" disabled>Exportar CSV</button>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="summary">
+      <span>Total: <b id="cTotal">0</b></span>
+      <span><span class="dot ok"></span>200: <b id="cOk">0</b></span>
+      <span><span class="dot warn"></span>Sin registro: <b id="c409">0</b></span>
+      <span><span class="dot err"></span>Error/red: <b id="cErr">0</b></span>
+      <span><span class="dot ok"></span>Operador: <b id="cOp">0</b></span>
+      <span id="progress" style="margin-left:auto"></span>
+    </div>
+    <div class="tableWrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Documento</th><th>Número</th><th>Operador</th><th>HTTP</th><th>isCustomer</th><th>hasSecureKey</th><th>hasProducts</th>
+            <th>Nombre</th><th>Teléfono</th><th>Correo</th><th>statusKey</th><th>Código</th><th>Mensaje</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="detail">
+      <div class="dh"><h2 id="dTitle">Respuesta cruda</h2><button id="btnCopy" class="secondary" style="padding:4px 10px">Copiar JSON</button></div>
+      <pre id="dPre">Selecciona una fila para ver la respuesta completa del servidor.</pre>
+    </div>
+    <div class="toolbar">
+      <span class="hint">BBOG: <code>200</code> perfil completo · <code>409/70015</code> sin productos · <code>504</code> servicio interno. Operador: fuente Ding (Exact) o «Respaldo» = portabilidad oficial.</span>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let results = [];
+let selected = -1;
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function val(r, k) {
+  const o = r && r.response;
+  return o && o[k] != null && o[k] !== '' ? o[k] : '';
+}
+function codeOf(r) {
+  const o = r && r.response;
+  if (!o) return r && r.status ? String(r.status) : (r && r.error ? 'ERR' : '');
+  return o.businessErrorCode || o.serverStatusCode || (o.status != null ? String(o.status) : '');
+}
+// Distingue «el documento no existe» de un error real.
+// 70015 = "No se encontraron registros" · 404 de customer-basic-data = sin registro del cliente.
+function noExiste(r) {
+  if (Number(r.status) !== 409) return false;
+  const c = String(codeOf(r));
+  return c === '70015' || c === '404';
+}
+function estadoOf(r) {
+  if (noExiste(r)) return 'SIN REGISTRO';
+  const s = Number(r.status);
+  if (s === 200) return 'OK';
+  if (!s) return 'ERROR';
+  return 'ERROR ' + s;
+}
+function estadoCls(r) {
+  if (noExiste(r)) return 'st-409';
+  if (Number(r.status) === 200) return 'st-200';
+  return 'st-err';
+}
+function msgOf(r) {
+  const o = r && r.response;
+  if (!o) return r && (r.error || r.decryptNote) ? (r.error || r.decryptNote) : '';
+  const m = o.backendErrorMessage || o.errorMessage || (o.customerErrorMessage && o.customerErrorMessage.message) || o.message || o.error || '';
+  return String(m).replace(/\s+/g, ' ').slice(0, 220);
+}
+function statusClass(s) {
+  if (s === 200) return 'st-200';
+  if (s === 409) return 'st-409';
+  return 'st-err';
+}
+function opOf(r) {
+  return (r && r.operator) || null;
+}
+function opName(r) {
+  const o = opOf(r);
+  if (o && o.pendiente) return '⏳';
+  return o && o.operadora ? o.operadora : (o && o.error ? '—' : '');
+}
+function opTitle(r) {
+  const o = opOf(r);
+  if (!o) return '';
+  const parts = [];
+  if (o.confianza) parts.push('confianza: ' + o.confianza);
+  if (o.fuente) parts.push('fuente: ' + o.fuente);
+  if (o.portado) parts.push('PORTADO' + (o.donante ? ' (desde ' + o.donante + ')' : ''));
+  if (o.tipos && o.tipos.length) parts.push('tipos: ' + o.tipos.join(', '));
+  if (o.error) parts.push('error: ' + o.error);
+  return parts.join(' · ');
+}
+function rowHtml(r, i) {
+  const s = Number(r.status) || 0;
+  const op = opName(r);
+  const opCls = op && opOf(r).operadora ? 'st-200' : (opOf(r) && opOf(r).error ? 'st-err' : '');
+  return '<tr class="row' + (i === selected ? ' sel' : '') + '" data-i="' + i + '">' +
+    '<td class="muted">' + (i + 1) + '</td>' +
+    '<td><b>' + esc(r.doc) + '</b></td>' +
+    '<td>' + esc(r.numero) + '</td>' +
+    '<td class="' + opCls + '" title="' + esc(opTitle(r)) + '">' + esc(op || '—') + '</td>' +
+    '<td class="' + estadoCls(r) + '">' + esc(estadoOf(r)) + '</td>' +
+    '<td>' + esc(val(r, 'isCustomer')) + '</td>' +
+    '<td>' + esc(val(r, 'hasSecureKey')) + '</td>' +
+    '<td>' + esc(val(r, 'hasProducts')) + '</td>' +
+    '<td>' + esc(val(r, 'name')) + '</td>' +
+    '<td>' + esc(val(r, 'phone')) + '</td>' +
+    '<td class="wrap">' + esc(val(r, 'email')) + '</td>' +
+    '<td>' + esc(val(r, 'statusKey')) + '</td>' +
+    '<td>' + esc(codeOf(r)) + '</td>' +
+    '<td class="wrap muted">' + esc(msgOf(r)) + '</td>' +
+    '</tr>';
+}
+function render() {
+  $('tbody').innerHTML = results.map(rowHtml).join('');
+  const c = { total: results.length, ok: 0, c409: 0, err: 0, op: 0 };
+  for (const r of results) {
+    if (!r) continue;
+    if (Number(r.status) === 200) c.ok++;
+    else if (noExiste(r)) c.c409++;
+    else if (r.status != null) c.err++;
+    if (opOf(r) && opOf(r).operadora) c.op++;
+  }
+  $('cTotal').textContent = c.total;
+  $('cOk').textContent = c.ok;
+  $('c409').textContent = c.c409;
+  $('cErr').textContent = c.err;
+  $('cOp').textContent = c.op;
+  $('btnJSON').disabled = !results.length;
+  $('btnCSV').disabled = !results.length;
+  if (selected >= 0 && results[selected]) showDetail(selected);
+}
+function showDetail(i) {
+  selected = i;
+  const r = results[i];
+  if (!r) return;
+  $('dTitle').textContent = 'Documento ' + (r.doc || '—') + ' · Número ' + (r.numero || '—') + ' — HTTP ' + (r.status || 'ERR') + (opName(r) ? ' · ' + opName(r) : '');
+  $('dPre').textContent = JSON.stringify({
+    doc: r.doc, numero: r.numero, type: r.type, status: r.status, ms: r.ms,
+    operator: r.operator || null,
+    error: r.error || null,
+    decryptNote: r.decryptNote || null,
+    response: r.response || null,
+    plain: r.response ? undefined : (r.plain || undefined),
+    raw: r.response ? undefined : (r.raw || undefined),
+    request: r.request || null
+  }, null, 2);
+  renderSelection();
+}
+function renderSelection() {
+  [...document.querySelectorAll('tr.row')].forEach(tr => tr.classList.toggle('sel', Number(tr.dataset.i) === selected));
+}
+function setStatus(text, cls) {
+  const el = $('status');
+  el.textContent = text || '';
+  el.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+$('tbody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr.row');
+  if (!tr) return;
+  showDetail(Number(tr.dataset.i));
+});
+
+$('btnFile').onclick = () => $('file').click();
+$('file').onchange = () => {
+  const f = $('file').files && $('file').files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { $('docs').value = String(rd.result || '').trim(); setStatus('Archivo cargado: ' + f.name, 'ok'); };
+  rd.readAsText(f, 'utf-8');
+};
+
+$('btnClear').onclick = () => {
+  results = []; selected = -1;
+  $('docs').value = ''; $('dPre').textContent = 'Selecciona una fila para ver la respuesta completa del servidor.';
+  $('dTitle').textContent = 'Respuesta cruda'; $('progress').textContent = '';
+  setStatus(''); render();
+};
+
+$('btnCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('dPre').textContent); setStatus('JSON copiado al portapapeles.', 'ok'); }
+  catch (e) { setStatus('No se pudo copiar: ' + e.message, 'err'); }
+};
+
+$('btnRun').onclick = async () => {
+  const docs = $('docs').value.trim();
+  if (!docs) { setStatus('Escribe al menos una fila (documento número).', 'err'); return; }
+  const type = $('type').value;
+  const delay = Number($('delay').value) || 4000;
+  const conOperador = $('conOp').checked;
+  results = []; selected = -1; render();
+  $('btnRun').disabled = true;
+  setStatus('Consultando…', '');
+  $('progress').textContent = '0/0';
+  const off = window.OracleAPI.onProgress((p) => {
+    if (p.phase === 'cooldown') {
+      setStatus('Límite de CloudFront alcanzado. Enfriando ' + Math.round((p.ms || 65000) / 1000) + ' s (#' + p.cooldown + '). Reanuda sola en la fila ' + p.index + '…', 'err');
+      return;
+    }
+    if (p.phase === 'operador-start') {
+      if (!p.total) setStatus('Ningún registro con datos: no se consultó operador (solo se consulta para documentos existentes).', '');
+      else setStatus('Consultando operador para ' + p.total + ' registro(s) existente(s)…', '');
+      return;
+    }
+    if (p.phase === 'operador') {
+      if (results[p.index - 1]) results[p.index - 1].operator = p.result.operator;
+      render();
+      return;
+    }
+    results[p.index - 1] = p.result;
+    $('progress').textContent = p.index + '/' + p.total;
+    render();
+  });
+  try {
+    const out = await window.OracleAPI.query(docs, { type, delay, conOperador });
+    if (!out || !out.ok) { setStatus((out && out.error) || 'Error consultando.', 'err'); return; }
+    results = out.results || [];
+    $('progress').textContent = results.length + '/' + results.length;
+    render();
+    const cc = out.counts || {};
+    const enf = out.cooldowns ? ' · ' + out.cooldowns + ' enfriamiento(s)' : '';
+    setStatus('Listo: ' + (cc.ok||0) + ' con datos, ' + (cc.conflicto||0) + ' sin registro, ' + (cc.error||0) + ' errores · operador ' + (cc.operador_ok||0) + '/' + results.length + enf + '.', 'ok');
+  } catch (e) {
+    setStatus('Error: ' + (e && e.message ? e.message : e), 'err');
+  } finally {
+    try { off && off(); } catch (_) {}
+    $('btnRun').disabled = false;
+  }
+};
+
+function exportPayload() {
+  return {
+    generatedAt: new Date().toISOString(),
+    host: 'mb-api-bogota.avaldigitallabs.com',
+    route: 'register-unchecked/get-register-basic-data',
+    operadorFuente: 'ding.com (Exact) + portabilidad oficial (respaldo)',
+    type: $('type').value,
+    auth: 'none',
+    results
+  };
+}
+function csvEscape(v) { const s = String(v == null ? '' : v); return '"' + s.replace(/"/g, '""') + '"'; }
+function toCsv(data) {
+  const head = ['#','Documento','Numero','Operador','OperadorConfianza','OperadorFuente','Portado','Estado','isCustomer','hasSecureKey','hasProducts','Nombre','Telefono','Correo','statusKey','Codigo','Mensaje','ms'];
+  const lines = [head.map(csvEscape).join(',')];
+  data.results.forEach((r, i) => {
+    const o = opOf(r) || {};
+    lines.push([
+      i + 1, r.doc, r.numero, o.operadora || '', o.confianza || '', o.fuente || '', o.portado ? 'SI' : '', estadoOf(r),
+      val(r,'isCustomer'), val(r,'hasSecureKey'), val(r,'hasProducts'),
+      val(r,'name'), val(r,'phone'), val(r,'email'), val(r,'statusKey'), codeOf(r), msgOf(r), r.ms
+    ].map(csvEscape).join(','));
+  });
+  // BOM UTF-8 para Excel en español
+  return '\uFEFF' + lines.join('\r\n');
+}
+async function save(name, content, filters) {
+  try {
+    const out = await window.OracleAPI.saveFile({ defaultName: name, content, filters });
+    if (out && out.ok) setStatus('Guardado en: ' + out.path, 'ok');
+    else if (out && out.canceled) setStatus('Guardado cancelado.', '');
+    else setStatus('No se pudo guardar: ' + ((out && out.error) || 'desconocido'), 'err');
+  } catch (e) { setStatus('No se pudo guardar: ' + e.message, 'err'); }
+}
+$('btnJSON').onclick = () => save('oraculo_bbog_' + Date.now() + '.json', JSON.stringify(exportPayload(), null, 2), [{ name: 'JSON', extensions: ['json'] }]);
+$('btnCSV').onclick = () => save('oraculo_bbog_' + Date.now() + '.csv', toCsv(exportPayload()), [{ name: 'CSV', extensions: ['csv'] }]);
+</script>
+</body>
+</html>
