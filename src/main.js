@@ -12,6 +12,9 @@ const gsa = require('./graphql-sin-auth');
 // tarjetas débito (PAN), consentimiento y contacto. Útil cuando no hay login.
 let noAuthCache = { at: 0, ok: false };
 ipcMain.handle('consulta-noauth', async (e, cedula, identType) => {
+  // Gate de licencia: tampoco el modo sin sesión puede consultar sin licencia.
+  const lsNA = currentLicStatus();
+  if (!lsNA.activa) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (lsNA.motivo || '') };
   const doc = String(cedula == null ? '' : cedula).replace(/[^\dA-Za-z]/g, '').trim();
   if (!doc) return { ok: false, error: 'Cédula vacía' };
   if (!gsa.ready()) return { ok: false, error: 'Faltan dependencias tweetnacl/crypto-js (npm install)' };
@@ -818,8 +821,12 @@ function createOracleWindow() {
 function createWindows() {
   uiWin = new BrowserWindow({
     width: 1180, height: 820, title: 'Consulta BBOG', icon: path.join(__dirname, '..', 'assets', 'icon.ico'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  // Sin devtools ni menu: el usuario no puede abrir consola para saltarse el gate.
+  try { uiWin.setMenuBarVisibility(false); uiWin.webContents.on('before-input-event', (e, input) => {
+    if ((input.control && input.shift && (input.key === 'I' || input.key === 'i' || input.key === 'J' || input.key === 'j' || input.key === 'C' || input.key === 'c')) || input.key === 'F12') e.preventDefault();
+  }); uiWin.webContents.on('devtools-opened', () => { try { uiWin.webContents.closeDevTools(); } catch (_) {} }); } catch (_) {}
   uiWin.loadFile(path.join(__dirname, 'index.html'));
   // Al cerrar la interfaz, terminar tambien el portal oculto (evita proceso fantasma).
   uiWin.on('closed', () => {
@@ -866,6 +873,8 @@ ipcMain.handle('open-bank', async () => {
 
 ipcMain.handle('open-oracle', () => { createOracleWindow(); return true; });
 ipcMain.handle('oracle-query', async (e, docs, opts) => {
+  const lsO = currentLicStatus();
+  if (!lsO.activa) return { ok: false, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (lsO.motivo || ''), resultados: [] };
   const win = BrowserWindow.fromWebContents(e.sender);
   return await oracle.queryMany(docs, opts, (p) => {
     try { if (win && !win.isDestroyed()) win.webContents.send('oracle-progress', p); } catch (_) {}
@@ -928,7 +937,10 @@ ipcMain.handle('reload-bank', async () => {
 });
 ipcMain.handle('init', async () => { const ok = await waitSpa(); return { ok, error: lastError }; });
 ipcMain.handle('set-token', async (e, t) => { manualToken = t || null; if (ready) await run(`window.__BB.setToken(${JSON.stringify(manualToken||'')})`).catch(()=>{}); return true; });
-ipcMain.handle('raw-call', async (e, route, body) => { return await run(`window.__BB.raw(${JSON.stringify(String(route))}, ${JSON.stringify(body||{})})`).catch(err => ({ status: 0, diagErr: String(err && err.message || err) })); });
+ipcMain.handle('raw-call', async (e, route, body) => {
+  const lsRaw = currentLicStatus();
+  if (!lsRaw.activa) return { status: 403, code: 'LICENCIA', error: 'LICENCIA_INVALIDA:' + (lsRaw.motivo || '') };
+  return await run(`window.__BB.raw(${JSON.stringify(String(route))}, ${JSON.stringify(body||{})})`).catch(err => ({ status: 0, diagErr: String(err && err.message || err) })); });
 ipcMain.handle('consulta-lote', async (e, cedulas, opts) => {
   // Gate de licencia: no consulta sin licencia activa (anti-bypass de UI)
   const ls = currentLicStatus();
@@ -937,6 +949,8 @@ ipcMain.handle('consulta-lote', async (e, cedulas, opts) => {
   // claramente atrasado respecto a la emision de la licencia, y se recupera solo cuando el reloj vuelve).
   const clock = lic.antiClockRollback(app.getPath('userData'));
   if (clock.sospecha && lic.clockBeforeIssue((ls.datos && ls.datos.emitida) || '')) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
+  const ahead = lic.clockAheadOfSeen(app.getPath('userData'));
+  if (ahead.ahead) return { ok: false, code: 'RELOJ', error: 'RELOJ_ALTERADO' };
   const arr = (cedulas || []).map(s => String(s).trim()).filter(Boolean);
   if (!arr.length) return { ok: false, code: 'VACIO', error: 'No hay cédulas para consultar.' };
   if (arr.length > MAX_LOTE) return { ok: false, code: 'LIMITE', error: 'Máximo ' + MAX_LOTE + ' documentos por lote (recibidos ' + arr.length + '). Divide la lista.' };

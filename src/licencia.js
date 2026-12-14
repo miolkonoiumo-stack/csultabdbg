@@ -28,18 +28,19 @@ function _deobf(s, key, idx) {
 let _secretCache = null;
 function _secret() {
   if (_secretCache) return _secretCache;
-  try {
-    const d0 = _deobf(_S1, _K1, 0), d1 = _deobf(_S2, _K2, 1), d2 = _deobf(_S3, _K3, 2);
-    const out = Buffer.alloc(d0.length + d1.length + d2.length);
-    let r0 = 0, r1 = 0, r2 = 0;
-    for (let i = 0; i < out.length; i++) {
-      if (i % 3 === 0) out[i] = d0[r0++];
-      else if (i % 3 === 1) out[i] = d1[r1++];
-      else out[i] = d2[r2++];
-    }
-    _secretCache = out;
-    return out;
-  } catch (e) { return Buffer.from('fallback-secret'); }
+  const d0 = _deobf(_S1, _K1, 0), d1 = _deobf(_S2, _K2, 1), d2 = _deobf(_S3, _K3, 2);
+  const out = Buffer.alloc(d0.length + d1.length + d2.length);
+  let r0 = 0, r1 = 0, r2 = 0;
+  for (let i = 0; i < out.length; i++) {
+    if (i % 3 === 0) out[i] = d0[r0++];
+    else if (i % 3 === 1) out[i] = d1[r1++];
+    else out[i] = d2[r2++];
+  }
+  // Sin fallback a un secreto conocido: si la deobfuscacion se rompe, la firma
+  // no debe poder falsificarse con una cadena adivinable. Mejor fallar cerrado.
+  if (out.length < 16) throw new Error('licencia: secreto no disponible');
+  _secretCache = out;
+  return out;
 }
 
 // ---- HWID: identificador estable del equipo ---------------------------------
@@ -203,4 +204,22 @@ function clockBeforeIssue(emitidaISO) {
   return false;
 }
 
-module.exports = { computeHWID, softFingerprint, makeLicense, verifyLicense, antiClockRollback, clockBeforeIssue };
+// Reloj adelantado respecto al maximo visto por el anti-retroceso: si el usuario
+// adelanta el reloj para "pasar" una expiracion, el monótono guardado delata.
+function clockAheadOfSeen(userDataDir) {
+  try {
+    const f = path.join(userDataDir, '.lic_state');
+    const f2 = path.join(os.homedir(), 'AppData', 'Roaming', '.bstate');
+    let prev = 0, prev2 = 0;
+    try { prev = parseInt(fs.readFileSync(f, 'utf8'), 10) || 0; } catch (e) {}
+    try { prev2 = parseInt(fs.readFileSync(f2, 'utf8'), 10) || 0; } catch (e) {}
+    const maxPrev = Math.max(prev, prev2);
+    if (!maxPrev) return { ahead: false };
+    const now = Date.now();
+    // Si el reloj actual va > 24h por delante del ultimo visto, es sospechoso de adelanto.
+    if (now > maxPrev + 24 * 3600 * 1000) return { ahead: true, seen: maxPrev, now };
+    return { ahead: false, seen: maxPrev, now };
+  } catch (e) { return { ahead: false }; }
+}
+
+module.exports = { computeHWID, softFingerprint, makeLicense, verifyLicense, antiClockRollback, clockBeforeIssue, clockAheadOfSeen };
