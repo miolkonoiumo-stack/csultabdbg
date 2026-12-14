@@ -60,6 +60,7 @@
   th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { position:sticky; top:0; background:var(--panel); font-weight:600; color:var(--dim); cursor:pointer; user-select:none; }
   th:hover { color:var(--txt); }
+  table#tbl tbody tr.row { display:table-row; }
   tr.row { cursor:pointer; }
   tr.row:hover td { background:#161d26; }
   tr.row.sel td { background:#1e2a3a; }
@@ -67,7 +68,7 @@
   .err-cell { color:var(--err); }
   .keys { color:var(--dim); font-size:11px; }
   input[type=text] { width:100%; background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font-size:13px; }
-  .row { display:flex; gap:8px; align-items:center; }
+  /* .row eliminada: colisionaba con tr.row (display:flex apilaba los td de la tabla) */
   .summary { color:var(--dim); font-size:12px; margin-bottom:8px; }
   /* ===== Tabla de resultados v2 (ronda 11) ===== */
   .reswrap { background:linear-gradient(180deg,#131a23,#0f1419); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -83,7 +84,7 @@
   table#tbl thead th { position:sticky; top:0; z-index:2; background:#141c26; color:#9fb0c3; font-size:10.5px; letter-spacing:.5px;
     text-transform:uppercase; padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
   table#tbl thead th:first-child { border-top-left-radius:0; }
-  table#tbl tbody td { padding:10px 12px; border-bottom:1px solid #1f2937; vertical-align:middle; }
+  table#tbl tbody td { padding:10px 12px; border-bottom:1px solid #1f2937; vertical-align:middle; display:table-cell; }
   table#tbl tbody tr.row { transition:background .12s; }
   table#tbl tbody tr.row:nth-child(even) td { background:#101722; }
   table#tbl tbody tr.row:hover td { background:#172231; }
